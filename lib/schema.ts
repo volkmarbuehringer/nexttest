@@ -1,0 +1,175 @@
+import "server-only";
+import type { PoolClient } from "pg";
+import { getPool } from "@/lib/db";
+import { hashPassword } from "@/lib/password";
+import { normalizeEmail } from "@/lib/validation";
+
+const MIN_SEED_PASSWORD_LENGTH = 8;
+const SCHEMA_ADVISORY_LOCK_ID = 481_516;
+
+const CREATE_USERS_SQL = `
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('user', 'admin')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )
+`;
+
+const CREATE_SESSIONS_SQL = `
+  CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )
+`;
+
+const CREATE_SESSIONS_USER_INDEX_SQL =
+  "CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions (user_id)";
+
+// Fresh installs get the final shape. Databases created before auth existed are
+// upgraded in migrateSchema() by adding and backfilling the user_id column.
+const CREATE_TODOS_SQL = `
+  CREATE TABLE IF NOT EXISTS todos (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    completed BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )
+`;
+
+const CREATE_TODOS_USER_INDEX_SQL =
+  "CREATE INDEX IF NOT EXISTS todos_user_created_idx ON todos (user_id, created_at DESC, id DESC)";
+
+interface SeedAccount {
+  email: string;
+  password: string;
+}
+
+function requireSeedEnv(name: string): string {
+  const value = process.env[name];
+  if (value === undefined || value.length === 0) {
+    throw new Error(
+      `${name} is not set. Add the four SEED_* variables to .env.local to seed the initial accounts.`,
+    );
+  }
+  return value;
+}
+
+function readSeedEmail(name: string): string {
+  const email = normalizeEmail(requireSeedEnv(name));
+  if (!email) {
+    throw new Error(`${name} must be a valid email address.`);
+  }
+  return email;
+}
+
+function readSeedPassword(name: string): string {
+  const password = requireSeedEnv(name);
+  if (password.length < MIN_SEED_PASSWORD_LENGTH) {
+    throw new Error(`${name} must be at least ${MIN_SEED_PASSWORD_LENGTH} characters.`);
+  }
+  return password;
+}
+
+function readSeedConfig(): { user: SeedAccount; admin: SeedAccount } {
+  const user: SeedAccount = {
+    email: readSeedEmail("SEED_USER_EMAIL"),
+    password: readSeedPassword("SEED_USER_PASSWORD"),
+  };
+  const admin: SeedAccount = {
+    email: readSeedEmail("SEED_ADMIN_EMAIL"),
+    password: readSeedPassword("SEED_ADMIN_PASSWORD"),
+  };
+  if (user.email === admin.email) {
+    throw new Error("SEED_USER_EMAIL and SEED_ADMIN_EMAIL must be different addresses.");
+  }
+  return { user, admin };
+}
+
+/** Seeds exactly one user and one admin when the users table is empty. */
+async function seedInitialUsers(client: PoolClient): Promise<number> {
+  const existing = await client.query<{ id: number; role: string }>(
+    "SELECT id, role FROM users ORDER BY id",
+  );
+  if (existing.rows.length > 0) {
+    const admin = existing.rows.find((row) => row.role === "admin");
+    const fallback = existing.rows[0];
+    if (!fallback) {
+      throw new Error("Users table is unexpectedly empty.");
+    }
+    return admin ? admin.id : fallback.id;
+  }
+
+  const seed = readSeedConfig();
+  const [userHash, adminHash] = await Promise.all([
+    hashPassword(seed.user.password),
+    hashPassword(seed.admin.password),
+  ]);
+
+  const userResult = await client.query<{ id: number }>(
+    "INSERT INTO users (email, password_hash, role) VALUES ($1, $2, 'user') RETURNING id",
+    [seed.user.email, userHash],
+  );
+  const adminResult = await client.query<{ id: number }>(
+    "INSERT INTO users (email, password_hash, role) VALUES ($1, $2, 'admin') RETURNING id",
+    [seed.admin.email, adminHash],
+  );
+
+  const userId = userResult.rows[0]?.id;
+  const adminId = adminResult.rows[0]?.id;
+  if (!userId || !adminId) {
+    throw new Error("Failed to seed the initial user and admin accounts.");
+  }
+  return adminId;
+}
+
+async function migrateSchema(): Promise<void> {
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock($1)", [SCHEMA_ADVISORY_LOCK_ID]);
+
+    await client.query(CREATE_USERS_SQL);
+    await client.query(CREATE_SESSIONS_SQL);
+    await client.query(CREATE_SESSIONS_USER_INDEX_SQL);
+    await client.query(CREATE_TODOS_SQL);
+
+    // Upgrade path for databases whose todos table predates authentication.
+    await client.query(
+      "ALTER TABLE todos ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE CASCADE",
+    );
+
+    const legacyOwnerId = await seedInitialUsers(client);
+    await client.query("UPDATE todos SET user_id = $1 WHERE user_id IS NULL", [legacyOwnerId]);
+    await client.query("ALTER TABLE todos ALTER COLUMN user_id SET NOT NULL");
+    await client.query(CREATE_TODOS_USER_INDEX_SQL);
+
+    await client.query("COMMIT");
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      console.error("Failed to roll back schema transaction:", rollbackError);
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+let schemaPromise: Promise<void> | null = null;
+
+/** Creates the schema and seed accounts once per process; retries after failures. */
+export async function ensureSchema(): Promise<void> {
+  if (!schemaPromise) {
+    schemaPromise = migrateSchema().catch((error: unknown) => {
+      schemaPromise = null;
+      throw error;
+    });
+  }
+  await schemaPromise;
+}

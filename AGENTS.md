@@ -15,3 +15,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+<!-- BEGIN:project-notes -->
+
+## Project notes (this repo, not managed by Next.js)
+
+- **Stack:** Next.js 16.5.3 App Router (cacheComponents + Partial Prerendering), TypeScript 7.1.2, Tailwind CSS 4, PostgreSQL via `pg`, Vitest 5. No SQLite.
+- **Read first when changing this app:** `.opencode/skills/learned/next16-postgres/SKILL.md` (project skill: rendering/Suspense rules, auth/session/proxy rules, per-user data scoping, API contract, TS 7 side-by-side aliases, test DB setup, Tailwind tokens, verification gate).
+- **Authoritative framework docs:** `node_modules/next/dist/docs/` — this Next version differs from older releases (`params`/`searchParams` are Promises, `cacheComponents` replaces segment configs, `proxy.ts` replaces middleware).
+- **Auth:** password login with scrypt hashes and DB-backed sessions (`todo_session` cookie). One user and one admin are seeded once from `SEED_*` in `.env.local` when `users` is empty. `/login` is public; `/` needs any session; `/admin` needs the `admin` role; every `/api/todos` endpoint needs a session and only touches the caller's todos. `proxy.ts` only checks cookie presence for pages. Local dev credentials are in `.env.local` (gitignored) — do not commit real secrets.
+- **Database:** `.env.local` points at `todo_app` and `todo_app_test` on `localhost:5432`; never touch the unrelated `newapp` database. Tables (`users`, `sessions`, `todos`) are created lazily; legacy pre-auth todos are assigned to the admin. Do not truncate `users` outside tests' global setup.
+- **Checks:** `npm run lint`, `npx tsc --noEmit`, `npm test` (64 tests), `npm run build`. The app build uses Turbopack; Vite is only used by Vitest.
+- **Do not** replace the `typescript` alias with TS 7 directly — `typescript-eslint` needs the TS 6 API; `@typescript/native` supplies the TS 7 `tsc` binary.
+
+<!-- END:project-notes -->
