@@ -7,7 +7,7 @@ A full-stack Todo CRUD app with password authentication, built with **Next.js 16
 - Password-based login/logout with server-side sessions stored in PostgreSQL
 - Exactly two seeded accounts: one **user** and one **admin** (no sign-up)
 - Per-user todos: lists, counts, toggles, edits, deletes, and "Clear completed" are scoped to the signed-in account
-- Navbar with navigation, signed-in email + role badge, role-gated **Admin** link, and **Log out**
+- Navbar with navigation, signed-in email + role badge, role-gated **Admin** link, **Log out**, and a light/dark theme toggle
 - `/admin` for admins only: lists both accounts with per-user todo counts
 - Unauthenticated page visits redirect to `/login`; API requests without a valid session return `401`
 - Server-rendered todo list with total / active / completed counts and filter tabs via `?filter=all|active|completed`
@@ -15,7 +15,7 @@ A full-stack Todo CRUD app with password authentication, built with **Next.js 16
 - REST API: `GET`/`POST /api/todos` and `GET`/`PATCH`/`DELETE /api/todos/[id]`
 - Server-side validation: titles are trimmed, non-empty, at most 200 characters; invalid or missing ids are handled gracefully
 - Parameterized SQL only; todo queries live in `lib/todos.ts` (`import "server-only"`)
-- Responsive, keyboard-friendly UI with labels, focus styles, empty/loading states, and dark mode via the system theme
+- Responsive, keyboard-friendly UI with labels, focus styles, empty/loading states, and a light/dark theme toggle that persists across visits
 
 ## Requirements
 
@@ -110,6 +110,14 @@ npm start
 
 There is no registration, password reset, or login rate limiting in this demo app.
 
+## Theme (light / dark)
+
+- The navbar includes a theme toggle on every page (logged in or out). It shows a moon in light mode ("Switch to dark mode") and a sun in dark mode ("Switch to light mode").
+- The choice is stored in `localStorage` under `todo-theme` and applied as `data-theme="light" | "dark"` on `<html>`. On a first visit (no stored value) the OS `prefers-color-scheme` decides, and nothing is stored until you toggle.
+- A small inline script at the top of `<body>` sets `data-theme` before the rest of the page is parsed, so there is no flash of the wrong theme. It is a plain synchronous `<script>`, not `next/script` (which queues scripts and may run later).
+- Colors come from CSS `light-dark()` tokens in `app/globals.css`, switched by `color-scheme`; `:root[data-theme="..."]` pins an explicit choice. Without JavaScript the page still follows the OS theme.
+- `components/theme-toggle.tsx` has no React state: it flips `data-theme` and writes `localStorage`, while the icon and screen-reader label swap via the Tailwind `dark:` variant (`@custom-variant dark` keyed on `[data-theme="dark"]`).
+
 ## Scripts
 
 | Command | What it does |
@@ -189,8 +197,8 @@ app/
   admin/page.tsx               Admin-only accounts page
   api/todos/route.ts           GET, POST /api/todos (session required)
   api/todos/[id]/route.ts      GET, PATCH, DELETE /api/todos/[id] (session required)
-  globals.css                  Tailwind import, light/dark tokens, focus styles
-  layout.tsx                   Root layout + Suspense-wrapped Navbar
+  globals.css                  Tailwind import, light-dark() tokens, dark custom variant, focus styles
+  layout.tsx                   Root layout, inline theme-init script, Suspense-wrapped Navbar
   page.tsx                     Static shell + Suspense boundary for the dynamic board
 components/
   add-todo-form.tsx            Client form using useActionState
@@ -199,7 +207,8 @@ components/
   filter-tabs.tsx              Accessible filter links with aria-current
   icons.tsx                    Inline SVG icons
   login-form.tsx               Client login form using useActionState
-  navbar.tsx                   Async server Navbar + fallback; logout form
+  navbar.tsx                   Async server Navbar + fallback; logout form, ThemeToggle
+  theme-toggle.tsx             Client light/dark toggle (writes data-theme + localStorage)
   todo-board.tsx               Server component: requireUser, searchParams, counts + todos
   todo-item.tsx                Client item: toggle, inline edit, delete
   todo-skeleton.tsx            Suspense fallback
@@ -211,6 +220,7 @@ lib/
   http.ts                      JSON error and body-parsing helpers
   password.ts                  scrypt hashing/verification
   schema.ts                    Lazy schema creation, legacy migration, one-user/one-admin seeding
+  theme.ts                     Theme storage key, Theme type, pre-paint init script
   todos.ts                     All todo SQL, scoped by userId (server-only)
   types.ts                     Shared domain types
   validation.ts                Pure validators and ValidationError
