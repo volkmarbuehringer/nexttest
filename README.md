@@ -9,6 +9,7 @@ A full-stack Todo CRUD app with password authentication, built with **Next.js 16
 - Per-user todos: lists, counts, toggles, edits, deletes, and "Clear completed" are scoped to the signed-in account
 - Navbar with navigation, signed-in email + role badge, role-gated **Admin** link, **Log out**, and a light/dark theme toggle
 - `/admin` for admins only: lists both accounts with per-user todo counts
+- `/clients` for admins only: PostgreSQL-backed client directory copied from the `newapp` database, with server-side pagination, sorting, search, status tabs, inline create/edit panels, soft delete with undo/restore, and activate/deactivate actions
 - Unauthenticated page visits redirect to `/login`; API requests without a valid session return `401`
 - Server-rendered todo list with total / active / completed counts and filter tabs via `?filter=all|active|completed`
 - Add form (`useActionState`), checkbox toggle, inline edit (Enter saves, Escape cancels), delete, and "Clear completed" (`useTransition`)
@@ -81,7 +82,19 @@ CREATE TABLE IF NOT EXISTS todos (
   completed BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS clients (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  role TEXT NOT NULL DEFAULT 'Viewer',
+  status TEXT NOT NULL DEFAULT 'Active',
+  registered BIGINT NOT NULL,
+  deleted_at BIGINT
+);
 ```
+
+The local `todo_app` database was populated once from `newapp.clients` (614,300 rows). Fresh databases only get the empty table and indexes.
 
 Databases created before auth existed are upgraded in place: `todos.user_id` is added and any legacy rows are assigned to the admin account.
 
@@ -103,8 +116,8 @@ npm start
 - **Passwords:** `node:crypto` scrypt (`N=16384, r=8, p=1`, 16-byte random salt, 64-byte key), stored as `scrypt$N$r$p$saltHex$hashHex`; verified with `timingSafeEqual`.
 - **Sessions:** 256-bit random token in an `HttpOnly`, `SameSite=Lax`, `Path=/` cookie named `todo_session`, valid for 7 days. Only the SHA-256 hash of the token is stored in `sessions`. Logout deletes the database session and clears the cookie.
 - **Cookie security:** `AUTH_COOKIE_SECURE=true|false` overrides; otherwise Secure is on in production and off in development. Use `true` behind HTTPS.
-- **Page gate:** `proxy.ts` redirects requests to `/` and `/admin` to `/login` when the session cookie is absent (fast check only). Real validation happens on the server via `getCurrentUser` / `requireUser` / `requireAdmin`.
-- **Authorization:** every todo query in `lib/todos.ts` requires `userId` and filters by `user_id`, so one account cannot read or mutate another's todos (API returns `404` for another user's todo id). `/admin` requires the `admin` role (`requireAdmin`); regular users are redirected to `/`.
+- **Page gate:** `proxy.ts` redirects requests to `/`, `/admin`, and `/clients` to `/login` when the session cookie is absent (fast check only). Real validation happens on the server via `getCurrentUser` / `requireUser` / `requireAdmin`.
+- **Authorization:** every todo query in `lib/todos.ts` requires `userId` and filters by `user_id`, so one account cannot read or mutate another's todos (API returns `404` for another user's todo id). `/admin` and `/clients` require the `admin` role (`requireAdmin`); regular users are redirected to `/`.
 - **Login errors:** generic `Invalid email or password.` for both unknown email and wrong password; unknown emails still pay one scrypt hash to reduce timing differences.
 - **API:** every `/api/todos` endpoint requires the session cookie and returns `401 { "error": "Authentication required." }` otherwise.
 
@@ -136,6 +149,7 @@ There is no registration, password reset, or login rate limiting in this demo ap
 | `/login` | Public (signed-in visitors redirect to `/`) | Email/password form, inline error state |
 | `/` | Any signed-in user | Navbar, add form, counts, filters, the user's todos, clear completed |
 | `/admin` | Admin only | Two account cards with role, join date, and per-user todo counts |
+| `/clients` | Admin only | Paginated, sortable, searchable client grid with inline create/edit, soft delete + undo, and status toggle |
 
 ## Tests
 
@@ -145,8 +159,10 @@ There is no registration, password reset, or login rate limiting in this demo ap
 - `tests/auth.test.ts` — seed accounts, scrypt hashing/verification, authentication, sessions, cookie parsing, user summaries
 - `tests/todos.test.ts` — data layer against real PostgreSQL, including per-user isolation
 - `tests/api-todos.test.ts` — route handlers invoked in-process with `Request` objects and a real session cookie, including `401` and cross-user `404` cases
+- `tests/client-validation.test.ts` — client form validation, date rules, grid state parsing, and URL builders
+- `tests/clients.test.ts` — client data layer against real PostgreSQL: pagination, sorting, filtering, CRUD, soft delete/restore, status updates
 
-The test database comes from `TEST_DATABASE_URL` (or `<DATABASE_URL database>_test`); its name must contain `test` or the runner refuses to use it. `tests/global-setup.ts` creates the test database through the `postgres` maintenance database if missing and drops `todos, sessions, users` before each run, so schema creation and seed-account hashing are exercised from scratch. `SEED_*` variables from `.env.local` are passed into the test workers. Each test truncates `todos` and `sessions` (`RESTART IDENTITY`) while keeping the two seed users.
+The test database comes from `TEST_DATABASE_URL` (or `<DATABASE_URL database>_test`); its name must contain `test` or the runner refuses to use it. `tests/global-setup.ts` creates the test database through the `postgres` maintenance database if missing and drops `clients, todos, sessions, users` before each run, so schema creation and seed-account hashing are exercised from scratch. `SEED_*` variables from `.env.local` are passed into the test workers. Each test truncates `todos` and `sessions` (`RESTART IDENTITY`) while keeping the two seed users; client tests truncate `clients`.
 
 ## REST API
 
@@ -190,9 +206,11 @@ curl -s -X DELETE http://localhost:3000/api/todos/1 -H "Cookie: $COOKIE" -o /dev
 ## Project structure
 
 ```text
-proxy.ts                       Cookie-presence redirect for / and /admin
+proxy.ts                       Cookie-presence redirect for /, /admin, and /clients
 app/
   actions.ts                   Server Actions: login, logout, todo mutations (all revalidate)
+  clients/actions.ts           Server Actions: client create/update/delete/restore/toggle
+  clients/page.tsx             Admin-only clients page shell + Suspense boundary
   login/page.tsx               Login page (redirects signed-in visitors to /)
   admin/page.tsx               Admin-only accounts page
   api/todos/route.ts           GET, POST /api/todos (session required)
@@ -203,6 +221,10 @@ app/
 components/
   add-todo-form.tsx            Client form using useActionState
   admin-panel.tsx              Server component: requireAdmin + account summaries
+  client-form-panel.tsx        Client create/edit form using useActionState
+  client-undo-notice.tsx       Client countdown row with restore action
+  clients-directory.tsx        Server component: requireAdmin, searchParams, list + panel
+  clients-grid.tsx             Server-rendered grid, search/sort/status/pagination, row actions
   clear-completed-button.tsx   Client button using useTransition
   filter-tabs.tsx              Accessible filter links with aria-current
   icons.tsx                    Inline SVG icons
@@ -216,6 +238,10 @@ lib/
   action-state.ts              Shared action state types/initial values
   auth.ts                      Password auth, sessions, cookies, requireUser/requireAdmin, user summaries
   auth-constants.ts            Cookie name + session TTL (safe for proxy and tests)
+  client-constants.ts          Client roles, statuses, sortable fields, page size
+  client-params.ts             Client grid state parsing and URL builders
+  client-validation.ts         Pure client form/date validation and ClientValidationError
+  clients.ts                   All client SQL (server-only): pagination, CRUD, soft delete/restore
   db.ts                        Lazy pg Pool singleton (server-only)
   http.ts                      JSON error and body-parsing helpers
   password.ts                  scrypt hashing/verification

@@ -44,6 +44,30 @@ const CREATE_TODOS_SQL = `
 const CREATE_TODOS_USER_INDEX_SQL =
   "CREATE INDEX IF NOT EXISTS todos_user_created_idx ON todos (user_id, created_at DESC, id DESC)";
 
+// Mirrors the clients table copied from the newapp database (SERIAL id, soft-delete tombstone).
+const CREATE_CLIENTS_SQL = `
+  CREATE TABLE IF NOT EXISTS clients (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    role TEXT NOT NULL DEFAULT 'Viewer',
+    status TEXT NOT NULL DEFAULT 'Active',
+    registered BIGINT NOT NULL,
+    deleted_at BIGINT
+  )
+`;
+
+const ENABLE_PG_TRGM_SQL = "CREATE EXTENSION IF NOT EXISTS pg_trgm";
+
+const CREATE_CLIENTS_INDEXES_SQL = [
+  "CREATE INDEX IF NOT EXISTS clients_active_registered_idx ON clients (registered DESC, id DESC) WHERE deleted_at IS NULL",
+  "CREATE INDEX IF NOT EXISTS clients_active_status_idx ON clients (status, registered DESC, id DESC) WHERE deleted_at IS NULL",
+  "CREATE INDEX IF NOT EXISTS clients_active_name_idx ON clients (name) WHERE deleted_at IS NULL",
+  // Trigram GIN indexes keep the ILIKE name/email search fast over 600k+ rows.
+  "CREATE INDEX IF NOT EXISTS clients_active_name_trgm_idx ON clients USING gin (name gin_trgm_ops) WHERE deleted_at IS NULL",
+  "CREATE INDEX IF NOT EXISTS clients_active_email_trgm_idx ON clients USING gin (email gin_trgm_ops) WHERE deleted_at IS NULL",
+];
+
 interface SeedAccount {
   email: string;
   password: string;
@@ -137,6 +161,11 @@ async function migrateSchema(): Promise<void> {
     await client.query(CREATE_SESSIONS_SQL);
     await client.query(CREATE_SESSIONS_USER_INDEX_SQL);
     await client.query(CREATE_TODOS_SQL);
+    await client.query(CREATE_CLIENTS_SQL);
+    await client.query(ENABLE_PG_TRGM_SQL);
+    for (const indexSql of CREATE_CLIENTS_INDEXES_SQL) {
+      await client.query(indexSql);
+    }
 
     // Upgrade path for databases whose todos table predates authentication.
     await client.query(

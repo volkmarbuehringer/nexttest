@@ -42,9 +42,14 @@ export async function Navbar() {
                 Todos
               </Link>
               {user.role === "admin" ? (
-                <Link href="/admin" className={NAV_LINK_CLASS}>
-                  Admin
-                </Link>
+                <>
+                  <Link href="/clients" className={NAV_LINK_CLASS}>
+                    Clients
+                  </Link>
+                  <Link href="/admin" className={NAV_LINK_CLASS}>
+                    Admin
+                  </Link>
+                </>
               ) : null}
               <span
                 aria-hidden="true"

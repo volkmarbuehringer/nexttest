@@ -1,3 +1,5 @@
+import type { ClientFieldErrors } from "@/lib/client-validation";
+
 export interface CreateTodoState {
   error: string | null;
   title: string;
@@ -7,6 +9,14 @@ export const INITIAL_CREATE_STATE: CreateTodoState = {
   error: null,
   title: "",
 };
+
+export type ClientFormMode = "create" | "edit";
+
+export interface ClientFormState {
+  values: Record<string, string>;
+  fieldErrors: ClientFieldErrors;
+  formError: string | null;
+}
 
 export interface LoginState {
   error: string | null;

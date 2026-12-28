@@ -33,7 +33,7 @@ export default async function globalSetup(): Promise<void> {
   const testClient = new Client({ connectionString: testUrl });
   await testClient.connect();
   try {
-    await testClient.query("DROP TABLE IF EXISTS todos, sessions, users CASCADE");
+    await testClient.query("DROP TABLE IF EXISTS clients, todos, sessions, users CASCADE");
   } finally {
     await testClient.end();
   }

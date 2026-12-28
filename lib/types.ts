@@ -34,3 +34,19 @@ export interface UserSummary extends AuthUser {
   createdAt: string;
   counts: TodoCounts;
 }
+
+export interface Client {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  status: string;
+  registered: number;
+  deletedAt: number | null;
+}
+
+export interface ClientListResult {
+  rows: Client[];
+  total: number;
+  hasMore: boolean;
+}
