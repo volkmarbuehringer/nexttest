@@ -1,13 +1,24 @@
 "use client";
 
-import { memo, useId, useMemo, useState, type KeyboardEvent } from "react";
+import {
+  memo,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { ListsItemMeta } from "@/components/lists/lists-meta";
 import { ListsNestedList } from "@/components/lists/lists-nested-list";
+import { useListsExitRegistrar } from "@/components/lists/lists-row-exit";
+import { Tooltip, TooltipGroup } from "@/components/lists/lists-tooltip";
 import {
   deleteTopLevelItemWithFocus,
   focusItemKebabNow,
   moveTopLevelItemWithFocus,
 } from "@/components/lists/lists-row-menu";
+import { playRowEntrance } from "@/lib/lists-motion";
 import { UNTITLED_LIST_LABEL, type ItemPriority, type ListItem } from "@/lib/list-types";
 import {
   currentTagToken,
@@ -39,6 +50,8 @@ export interface ListsItemRowProps {
   rowMovable?: boolean;
   canMoveUp?: boolean;
   canMoveDown?: boolean;
+  /** True only for rows just inserted client-side this commit. */
+  entering?: boolean;
 }
 
 const META_FIELD_CLASS =
@@ -251,12 +264,12 @@ function RowActionButton({
     .filter(Boolean)
     .join(" ");
   return (
-    <button
+    <Tooltip
+      label={title ?? label}
       type="button"
       draggable={false}
       data-row-action={action}
       aria-label={label}
-      title={title ?? label}
       aria-disabled={disabled ? "true" : undefined}
       data-disabled={disabled ? "" : undefined}
       onClick={() => {
@@ -274,13 +287,25 @@ function RowActionButton({
       ) : label === "In Liste verschieben" ? (
         "→"
       ) : label === "Löschen" ? (
-        "✕"
+        <svg
+          aria-hidden="true"
+          focusable="false"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="size-4"
+        >
+          <use href="#lists-glyph-trash" />
+        </svg>
       ) : label === "Speichern" ? (
         "✓"
       ) : (
         "✕"
       )}
-    </button>
+    </Tooltip>
   );
 }
 
@@ -301,7 +326,19 @@ export const ListsItemRow = memo(function ListsItemRow({
   rowMovable = true,
   canMoveUp = false,
   canMoveDown = false,
+  entering = false,
 }: ListsItemRowProps) {
+  const registerExit = useListsExitRegistrar();
+  const rowRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!entering) return;
+    const node = rowRef.current;
+    if (!node) return;
+    const animation = playRowEntrance(node);
+    return () => {
+      animation?.cancel();
+    };
+  }, [entering]);
   const nestedList = isNestedListItem(item);
   const menuOpen = !editDraft && openItemMenuId === item.id;
   const interactionClass = `${grabbed ? "ring-2 ring-accent" : ""} ${
@@ -342,18 +379,20 @@ export const ListsItemRow = memo(function ListsItemRow({
       (child) => !isNestedListItem(child) && child.done === true,
     ).length;
     return (
-      <div
-        role="listitem"
-        data-item-id={item.id}
-        data-item-kind="list"
-        data-item-actions-open={menuOpen ? "" : undefined}
-        data-grabbed={grabbed ? "" : undefined}
-        data-dragging={dragging ? "" : undefined}
-        data-drop-indicator={dropIndicator ?? undefined}
-        tabIndex={tabIndex}
-        draggable={draggable}
-        className={`lists-item-row lists-item-row-nested ${interactionClass}`}
-      >
+      <TooltipGroup>
+        <div
+          ref={rowRef}
+          role="listitem"
+          data-item-id={item.id}
+          data-item-kind="list"
+          data-item-actions-open={menuOpen ? "" : undefined}
+          data-grabbed={grabbed ? "" : undefined}
+          data-dragging={dragging ? "" : undefined}
+          data-drop-indicator={dropIndicator ?? undefined}
+          tabIndex={tabIndex}
+          draggable={draggable}
+          className={`lists-item-row lists-item-row-nested ${interactionClass}`}
+        >
         {selectionCheckbox}
         <span data-grip="" aria-hidden="true" className="lists-item-grip">
           ⠿
@@ -399,19 +438,19 @@ export const ListsItemRow = memo(function ListsItemRow({
             openItemMenuId={openItemMenuId}
           />
         </div>
-        <button
+        <Tooltip
+          label="Weitere Aktionen"
           type="button"
           draggable={false}
           data-item-menu-button={item.id}
           aria-label={`Weitere Aktionen für ${item.label || UNTITLED_LIST_LABEL}`}
           aria-expanded={menuOpen}
           aria-controls={`item-row-menu-${item.id}`}
-          title="Weitere Aktionen"
           onClick={() => store.toggleItemMenu(item.id)}
           className="lists-item-menu-button"
         >
           ⋯
-        </button>
+        </Tooltip>
         <div
           draggable={false}
           data-item-actions=""
@@ -428,7 +467,11 @@ export const ListsItemRow = memo(function ListsItemRow({
             label="Löschen"
             danger
             last={!rowMovable}
-            onClick={() => deleteTopLevelItemWithFocus(store, item.id)}
+            onClick={() =>
+              deleteTopLevelItemWithFocus(store, item.id, (removed) =>
+                registerExit?.([removed]),
+              )
+            }
           />
           {rowMovable ? (
             <>
@@ -502,14 +545,19 @@ export const ListsItemRow = memo(function ListsItemRow({
             <button
               type="button"
               data-row-action="delete"
-              onClick={() => deleteTopLevelItemWithFocus(store, item.id)}
+              onClick={() =>
+                deleteTopLevelItemWithFocus(store, item.id, (removed) =>
+                  registerExit?.([removed]),
+                )
+              }
               className="lists-item-menu-action lists-item-menu-action-danger"
             >
               Löschen
             </button>
           </div>
         ) : null}
-      </div>
+        </div>
+      </TooltipGroup>
     );
   }
 
@@ -531,25 +579,27 @@ export const ListsItemRow = memo(function ListsItemRow({
     : undefined;
 
   return (
-    <div
-      role="listitem"
-      data-item-id={item.id}
-      data-item-actions-open={menuOpen ? "" : undefined}
-      data-grabbed={grabbed ? "" : undefined}
-      data-dragging={dragging ? "" : undefined}
-      data-drop-indicator={dropIndicator ?? undefined}
-      tabIndex={tabIndex}
-      draggable={draggable}
-      className={`lists-item-row ${interactionClass}`}
-      onKeyDown={onRowKeyDown}
-      onDoubleClick={(event) => {
-        if (editDraft) return;
-        const target = event.target as HTMLElement;
-        if (target.closest("input, button, a, textarea, select")) return;
-        store.closeItemMenu();
-        store.startEdit(item.id);
-      }}
-    >
+    <TooltipGroup>
+      <div
+        ref={rowRef}
+        role="listitem"
+        data-item-id={item.id}
+        data-item-actions-open={menuOpen ? "" : undefined}
+        data-grabbed={grabbed ? "" : undefined}
+        data-dragging={dragging ? "" : undefined}
+        data-drop-indicator={dropIndicator ?? undefined}
+        tabIndex={tabIndex}
+        draggable={draggable}
+        className={`lists-item-row ${interactionClass}`}
+        onKeyDown={onRowKeyDown}
+        onDoubleClick={(event) => {
+          if (editDraft) return;
+          const target = event.target as HTMLElement;
+          if (target.closest("input, button, a, textarea, select")) return;
+          store.closeItemMenu();
+          store.startEdit(item.id);
+        }}
+      >
       {selectionCheckbox}
       <span data-grip="" aria-hidden="true" className="lists-item-grip">
         ⠿
@@ -578,19 +628,19 @@ export const ListsItemRow = memo(function ListsItemRow({
             </span>
             <ListsItemMeta item={item} onTagClick={(tag) => store.applyTagFilter(tag)} />
           </div>
-          <button
+          <Tooltip
+            label="Weitere Aktionen"
             type="button"
             draggable={false}
             data-item-menu-button={item.id}
             aria-label={`Weitere Aktionen für ${item.label}`}
             aria-expanded={menuOpen}
             aria-controls={`item-row-menu-${item.id}`}
-            title="Weitere Aktionen"
             onClick={() => store.toggleItemMenu(item.id)}
             className="lists-item-menu-button"
           >
             ⋯
-          </button>
+          </Tooltip>
         </>
       )}
       <div
@@ -631,7 +681,11 @@ export const ListsItemRow = memo(function ListsItemRow({
               label="Löschen"
               danger
               last={!rowMovable}
-              onClick={() => deleteTopLevelItemWithFocus(store, item.id)}
+              onClick={() =>
+                deleteTopLevelItemWithFocus(store, item.id, (removed) =>
+                  registerExit?.([removed]),
+                )
+              }
             />
             {rowMovable ? (
               <>
@@ -715,13 +769,18 @@ export const ListsItemRow = memo(function ListsItemRow({
           <button
             type="button"
             data-row-action="delete"
-            onClick={() => deleteTopLevelItemWithFocus(store, item.id)}
+            onClick={() =>
+              deleteTopLevelItemWithFocus(store, item.id, (removed) =>
+                registerExit?.([removed]),
+              )
+            }
             className="lists-item-menu-action lists-item-menu-action-danger"
           >
             Löschen
           </button>
         </div>
       ) : null}
-    </div>
+      </div>
+    </TooltipGroup>
   );
 });

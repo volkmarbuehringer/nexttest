@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -8,18 +9,30 @@ import {
   type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { ListsConfirmDialog } from "@/components/lists/lists-confirm-dialog";
 import { ListsHelpDialog } from "@/components/lists/lists-help-dialog";
 import { ListsItemRow } from "@/components/lists/lists-item-row";
+import { ListsMoreMenu } from "@/components/lists/lists-more-menu";
+import {
+  ListsExitContext,
+  ListsExitingRow,
+  type ListsExitRegistrar,
+} from "@/components/lists/lists-row-exit";
 import { ListsTargetPicker } from "@/components/lists/lists-target-picker";
+import { Tooltip } from "@/components/lists/lists-tooltip";
 import {
   escapeCssId,
   focusItemTrigger,
 } from "@/components/lists/lists-row-menu";
-import { useTouchOnlyMenuItem } from "@/components/lists/lists-touch-menu";
 import { findTypeaheadTarget, nextFocusIndex } from "@/lib/lists-keyboard";
+import {
+  ROW_ENTRANCE_DURATION_MS,
+  ROW_EXIT_DURATION_MS,
+  prefersReducedMotion,
+} from "@/lib/lists-motion";
 import { isListsDirty, type ListsSnapshot, type ListsStore } from "@/lib/lists-store";
-import { UNTITLED_LIST_LABEL } from "@/lib/list-types";
+import { UNTITLED_LIST_LABEL, type ListItem } from "@/lib/list-types";
 import {
   buildVisibleItems,
   countItemsByStatus,
@@ -30,6 +43,7 @@ import {
   statusFilterLabel,
   type SortMode,
 } from "@/lib/lists-state";
+import { applyListReorder } from "@/lib/lists-view-transition";
 
 const SECONDARY_BUTTON =
   "inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50";
@@ -39,8 +53,12 @@ const BANNER_BUTTON =
 
 const BANNER = "mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border px-3 py-2.5 text-sm";
 
-const MENU_ITEM =
-  "flex min-h-10 w-full items-center rounded-md px-2 text-left text-sm transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50";
+interface ExitingEntry {
+  key: number;
+  item: ListItem;
+  position: number;
+  listId: number | null;
+}
 
 function saveStatusLabel(snapshot: ListsSnapshot): string {
   if (snapshot.activeListId === null && snapshot.saveStatus === "saved") return "Nicht gespeichert";
@@ -76,14 +94,76 @@ export function ListsEditor({
   store: ListsStore;
   snapshot: ListsSnapshot;
 }) {
-  const moreRef = useRef<HTMLDetailsElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
-  const reverseMenuItemRef = useTouchOnlyMenuItem<HTMLButtonElement>();
-  const shuffleMenuItemRef = useTouchOnlyMenuItem<HTMLButtonElement>();
-  const helpMenuItemRef = useTouchOnlyMenuItem<HTMLButtonElement>();
+  const [exiting, setExiting] = useState<ExitingEntry[]>([]);
+  const [enteringIds, setEnteringIds] = useState<Set<string>>(new Set());
+  const exitSeqRef = useRef(0);
+  const exitTimersRef = useRef<Map<number, number>>(new Map());
+  const enteringTimersRef = useRef<Map<string, number>>(new Map());
   const openItemMenuId = snapshot.openItemMenuId;
+
+  const registerExit: ListsExitRegistrar = useCallback(
+    (items) => {
+      if (items.length === 0 || prefersReducedMotion()) return;
+      const current = store.getSnapshot();
+      const oldView = current.view;
+      const oldVisible = buildVisibleItems(
+        current.items,
+        {
+          query: oldView.query,
+          status: oldView.status,
+          hideDone: oldView.hideDone,
+          sort: oldView.sort,
+          reverse: oldView.reverse,
+          shuffleOrder: oldView.shuffleOrder,
+        },
+        current.clock,
+      );
+      const removedIds = new Set(items.map((item) => item.id));
+      const entries: ExitingEntry[] = [];
+      for (const item of items) {
+        const oldIndex = oldVisible.findIndex((candidate) => candidate.id === item.id);
+        if (oldIndex === -1) continue;
+        const position = oldVisible
+          .slice(0, oldIndex)
+          .filter((candidate) => !removedIds.has(candidate.id)).length;
+        entries.push({
+          key: ++exitSeqRef.current,
+          item,
+          position,
+          listId: current.activeListId,
+        });
+      }
+      if (entries.length === 0) return;
+      setExiting((currentEntries) => {
+        const ids = new Set(entries.map((entry) => entry.item.id));
+        return [...currentEntries.filter((entry) => !ids.has(entry.item.id)), ...entries];
+      });
+      for (const entry of entries) {
+        const timer = window.setTimeout(() => {
+          exitTimersRef.current.delete(entry.key);
+          setExiting((currentEntries) =>
+            currentEntries.filter((candidate) => candidate.key !== entry.key),
+          );
+        }, ROW_EXIT_DURATION_MS + 20);
+        exitTimersRef.current.set(entry.key, timer);
+      }
+    },
+    [store],
+  );
+
+  useEffect(() => {
+    const exitTimers = exitTimersRef.current;
+    const enteringTimers = enteringTimersRef.current;
+    return () => {
+      for (const timer of exitTimers.values()) window.clearTimeout(timer);
+      exitTimers.clear();
+      for (const timer of enteringTimers.values()) window.clearTimeout(timer);
+      enteringTimers.clear();
+    };
+  }, []);
 
   // Dismiss the row action menu from anywhere outside its trigger/actions or
   // on Escape, restoring focus to the row/kebab that owned it.
@@ -150,18 +230,6 @@ export function ListsEditor({
       ?.focus();
   }, [openItemMenuId]);
 
-  // Close the "Weitere Aktionen" details menu on outside pointerdown.
-  useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
-      const details = moreRef.current;
-      if (!details?.open) return;
-      if (event.target instanceof Node && details.contains(event.target)) return;
-      details.open = false;
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, []);
-
   if (snapshot.loadingList) {
     return (
       <section
@@ -186,6 +254,7 @@ export function ListsEditor({
 
   const dirty = isListsDirty(snapshot);
   const saving = snapshot.saveStatus === "saving";
+  const canManualSave = dirty && !saving;
   const totalCount = snapshot.items.length;
   const doneCount = snapshot.items.filter((item) => item.done === true).length;
   const allTags = snapshot.editDraft !== null ? distinctTags(snapshot.items) : [];
@@ -215,9 +284,14 @@ export function ListsEditor({
     visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
   const someVisibleSelected = selectedVisibleCount > 0 && !allVisibleSelected;
   const hiddenSelectedCount = selectedCount - selectedVisibleCount;
-  const closeMore = () => {
-    if (moreRef.current) moreRef.current.open = false;
-  };
+  const seenExitIds = new Set<string>();
+  const activeExits = exiting.filter((entry) => {
+    if (entry.listId !== snapshot.activeListId) return false;
+    if (snapshot.items.some((item) => item.id === entry.item.id)) return false;
+    if (seenExitIds.has(entry.item.id)) return false;
+    seenExitIds.add(entry.item.id);
+    return true;
+  });
   const viewFilterLocked =
     view.query.trim() !== "" ||
     view.status !== "all" ||
@@ -231,6 +305,56 @@ export function ListsEditor({
     visibleItems.some((item) => item.id === snapshot.focusedItemId)
       ? snapshot.focusedItemId
       : (visibleItems[0]?.id ?? null);
+
+  function markEntering(ids: readonly string[]): void {
+    if (ids.length === 0 || prefersReducedMotion()) return;
+    setEnteringIds((current) => {
+      const next = new Set(current);
+      for (const id of ids) next.add(id);
+      return next;
+    });
+    for (const id of ids) {
+      const existing = enteringTimersRef.current.get(id);
+      if (existing !== undefined) window.clearTimeout(existing);
+      const timer = window.setTimeout(() => {
+        enteringTimersRef.current.delete(id);
+        setEnteringIds((current) => {
+          if (!current.has(id)) return current;
+          const next = new Set(current);
+          next.delete(id);
+          return next;
+        });
+      }, ROW_ENTRANCE_DURATION_MS + 80);
+      enteringTimersRef.current.set(id, timer);
+    }
+  }
+
+  function handleAddItem(): void {
+    const beforeIds = new Set(store.getSnapshot().items.map((item) => item.id));
+    store.addItem();
+    const after = store.getSnapshot();
+    if (after.items.length <= beforeIds.size) return;
+    const added = after.items.find((item) => !beforeIds.has(item.id));
+    if (added) markEntering([added.id]);
+  }
+
+  function handleDeleteSelected(): void {
+    const current = store.getSnapshot();
+    registerExit(
+      current.items.filter((item) => current.selectedItemIds.has(item.id)),
+    );
+    store.deleteSelected();
+  }
+
+  function runReorder(mutate: () => boolean, after?: () => void): void {
+    applyListReorder(listRef.current, () => {
+      let changed = false;
+      flushSync(() => {
+        changed = mutate();
+      });
+      if (changed) after?.();
+    });
+  }
 
   function focusRow(id: string): void {
     requestAnimationFrame(() => {
@@ -293,10 +417,14 @@ export function ListsEditor({
       if (event.key === "ArrowUp" || event.key === "ArrowDown") {
         event.preventDefault();
         const targetIndex = event.key === "ArrowUp" ? realIndex - 1 : realIndex + 1;
-        if (store.moveItem(realIndex, targetIndex, { fast: true })) {
-          store.setFocusedItemId(id);
-          focusRow(id);
-        }
+        runReorder(
+          () => {
+            const moved = store.moveItem(realIndex, targetIndex, { fast: true });
+            if (moved) store.setFocusedItemId(id);
+            return moved;
+          },
+          () => focusRow(id),
+        );
         return;
       }
     }
@@ -333,13 +461,19 @@ export function ListsEditor({
     if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
       const targetIndex = event.key === "ArrowUp" ? grabbedIndex - 1 : grabbedIndex + 1;
-      if (store.moveItem(grabbedIndex, targetIndex, { fast: true })) {
-        store.setFocusedItemId(grabbedId);
-        store.announce(
-          `Position ${targetIndex + 1} von ${snapshot.items.length}`,
-        );
-        focusRow(grabbedId);
-      }
+      runReorder(
+        () => {
+          const moved = store.moveItem(grabbedIndex, targetIndex, { fast: true });
+          if (moved) {
+            store.setFocusedItemId(grabbedId);
+            store.announce(
+              `Position ${targetIndex + 1} von ${snapshot.items.length}`,
+            );
+          }
+          return moved;
+        },
+        () => focusRow(grabbedId),
+      );
       return;
     }
     if (event.key === "Enter" || event.key === " ") {
@@ -425,15 +559,37 @@ export function ListsEditor({
     if (currentDrag === null || currentDrop === null) return;
     if (currentDrop === currentDrag || currentDrop === currentDrag + 1) return;
     const adjusted = currentDrop > currentDrag ? currentDrop - 1 : currentDrop;
-    if (store.moveItem(currentDrag, adjusted, { fast: true })) {
-      store.announce(`Position ${adjusted + 1} von ${snapshot.items.length}`);
-    }
+    runReorder(() => {
+      const moved = store.moveItem(currentDrag, adjusted, { fast: true });
+      if (moved) {
+        store.announce(`Position ${adjusted + 1} von ${snapshot.items.length}`);
+      }
+      return moved;
+    });
   }
 
   function handleListDragEnd(): void {
     setDragIndex(null);
     setDropIndex(null);
     store.endItemDrag();
+  }
+  const exitAt = new Map<number, ExitingEntry[]>();
+  for (const entry of activeExits) {
+    const position = Math.min(Math.max(entry.position, 0), visibleItems.length);
+    const bucket = exitAt.get(position) ?? [];
+    bucket.push(entry);
+    exitAt.set(position, bucket);
+  }
+  const renderRows: Array<
+    | { kind: "item"; item: ListItem; visibleIndex: number }
+    | { kind: "exit"; entry: ExitingEntry }
+  > = [];
+  for (let position = 0; position <= visibleItems.length; position++) {
+    for (const entry of exitAt.get(position) ?? []) {
+      renderRows.push({ kind: "exit", entry });
+    }
+    const item = visibleItems[position];
+    if (item) renderRows.push({ kind: "item", item, visibleIndex: position });
   }
   const contextLabel =
     snapshot.activeListId === null
@@ -443,7 +599,8 @@ export function ListsEditor({
         : UNTITLED_LIST_LABEL;
 
   return (
-    <section
+    <ListsExitContext.Provider value={registerExit}>
+      <section
       data-lists-ready="true"
       data-lists-active-id={
         snapshot.activeListId === null ? undefined : String(snapshot.activeListId)
@@ -504,10 +661,14 @@ export function ListsEditor({
               <button
                 type="button"
                 data-manual-save=""
-                onClick={() => void store.flushNow()}
-                disabled={!dirty || saving}
+                onClick={() => {
+                  if (!canManualSave) return;
+                  void store.flushNow();
+                }}
+                aria-disabled={canManualSave ? undefined : "true"}
+                data-disabled={canManualSave ? undefined : ""}
                 title="Jetzt speichern — Änderungen werden sonst automatisch gespeichert"
-                className={SECONDARY_BUTTON}
+                className={`${SECONDARY_BUTTON} lists-manual-save`}
               >
                 Speichern
               </button>
@@ -535,18 +696,18 @@ export function ListsEditor({
               {saveStatusLabel(snapshot)}
             </span>
           )}
-          <button
+          <Tooltip
+            label="Tastatur- und Maus-Hilfe"
             type="button"
             data-help-button=""
             onClick={() => store.toggleHelp()}
             aria-label="Tastatur-Hilfe"
             aria-expanded={snapshot.helpOpen}
             aria-controls="lists-help-dialog"
-            title="Tastatur- und Maus-Hilfe"
             className="lists-touch-only-toolbar-action inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-sm font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
           >
             ?
-          </button>
+          </Tooltip>
         </div>
       </div>
 
@@ -657,14 +818,15 @@ export function ListsEditor({
                         ? "Auswahl als offen markiert."
                         : "Element gelöscht."}
             </span>
-            <button
+            <Tooltip
+              label="Rückgängig (Strg/Cmd+Z) – verfügbar bis zur nächsten Änderung"
               type="button"
               onClick={() => store.undoItemChange()}
-              title="Rückgängig"
+              aria-keyshortcuts="Control+Z Meta+Z"
               className={BANNER_BUTTON}
             >
               ↶ Rückgängig
-            </button>
+            </Tooltip>
           </div>
         ) : null}
 
@@ -770,16 +932,16 @@ export function ListsEditor({
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
-                store.addItem();
+                handleAddItem();
               }
             }}
             placeholder="Neues Element eingeben…"
             aria-label="Neues Element"
-            className="lists-add-item-input min-h-10 min-w-0 flex-[1_1_220px] resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-accent"
+            className="lists-add-item-input min-h-10 min-w-0 flex-[1_1_220px] resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted focus:border-accent"
           />
           <button
             type="button"
-            onClick={() => store.addItem()}
+            onClick={handleAddItem}
             className="lists-add-item-button inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
           >
             + Element hinzufügen
@@ -827,115 +989,13 @@ export function ListsEditor({
                   ? `${doneCount} von ${totalCount} erledigt`
                   : "0 Einträge"}
               </span>
-              <details
-                ref={moreRef}
-                className="relative"
-                onKeyDown={(event) => {
-                  if (event.key !== "Escape" || !moreRef.current?.open) return;
-                  event.preventDefault();
-                  closeMore();
-                  moreRef.current.querySelector("summary")?.focus();
-                }}
-              >
-                <summary
-                  data-lists-more-trigger=""
-                  aria-label="Weitere Aktionen"
-                  title="Weitere Aktionen"
-                  className="lists-more-trigger flex size-9 cursor-pointer list-none items-center justify-center rounded-lg text-base text-muted transition-colors hover:bg-surface-muted hover:text-foreground [&::-webkit-details-marker]:hidden"
-                >
-                  <span aria-hidden="true">⋯</span>
-                </summary>
-                <div
-                  data-lists-more-menu=""
-                  role="group"
-                  aria-label="Weitere Aktionen"
-                  className="absolute right-0 top-full z-30 mt-1 flex w-56 flex-col gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-lg"
-                >
-                  <button
-                    ref={reverseMenuItemRef}
-                    type="button"
-                    data-reverse-menu-action=""
-                    onClick={() => {
-                      closeMore();
-                      store.toggleReverse();
-                    }}
-                    title="Ansicht umkehren (nicht gespeichert)"
-                    className={`${MENU_ITEM} lists-more-menu-item text-foreground`}
-                  >
-                    ↺ Ansicht umkehren
-                  </button>
-                  <button
-                    ref={shuffleMenuItemRef}
-                    type="button"
-                    data-shuffle-menu-action=""
-                    onClick={() => {
-                      closeMore();
-                      store.reshuffle();
-                    }}
-                    title="Ansicht mischen (nicht gespeichert)"
-                    className={`${MENU_ITEM} lists-more-menu-item text-foreground`}
-                  >
-                    ⇄ Ansicht mischen
-                  </button>
-                  <button
-                    ref={helpMenuItemRef}
-                    type="button"
-                    data-help-menu-item=""
-                    onClick={() => {
-                      const trigger =
-                        moreRef.current?.querySelector<HTMLElement>("summary") ?? null;
-                      closeMore();
-                      trigger?.focus();
-                      store.openHelp();
-                    }}
-                    title="Tastatur- und Maus-Hilfe"
-                    className={`${MENU_ITEM} lists-more-menu-item text-foreground`}
-                  >
-                    ? Tastatur-Hilfe
-                  </button>
-                  <button
-                    type="button"
-                    data-clear-done=""
-                    disabled={doneCount === 0}
-                    onClick={() => {
-                      closeMore();
-                      store.clearDone();
-                    }}
-                    title="Alle erledigten Elemente aus der Liste entfernen"
-                    className={`${MENU_ITEM} lists-more-menu-item text-foreground`}
-                  >
-                    ✔ Nur Erledigte löschen
-                  </button>
-                  <button
-                    type="button"
-                    data-delete-selected=""
-                    disabled={selectedCount === 0}
-                    onClick={() => {
-                      closeMore();
-                      store.deleteSelected();
-                    }}
-                    title="Ausgewählte Elemente aus der Liste entfernen (auch verborgene)"
-                    className={`${MENU_ITEM} lists-more-menu-item text-danger hover:bg-danger-surface`}
-                  >
-                    {selectedCount > 0
-                      ? `✕ Auswahl löschen (${selectedCount})`
-                      : "✕ Auswahl löschen"}
-                  </button>
-                  <button
-                    type="button"
-                    data-clear-all=""
-                    disabled={totalCount === 0}
-                    onClick={() => {
-                      closeMore();
-                      store.requestClearAll();
-                    }}
-                    title="Alle Elemente dieser Liste löschen"
-                    className={`${MENU_ITEM} lists-more-menu-item text-danger hover:bg-danger-surface`}
-                  >
-                    ✕ Alle löschen
-                  </button>
-                </div>
-              </details>
+              <ListsMoreMenu
+                store={store}
+                view={view}
+                doneCount={doneCount}
+                totalCount={totalCount}
+                selectedCount={selectedCount}
+              />
             </div>
           </div>
           {selectedCount > 0 ? (
@@ -1020,7 +1080,7 @@ export function ListsEditor({
               <button
                 type="button"
                 data-bulk-delete=""
-                onClick={() => store.deleteSelected()}
+                onClick={handleDeleteSelected}
                 disabled={snapshot.transferBusy}
                 title="Ausgewählte Elemente löschen"
                 className="inline-flex min-h-9 items-center justify-center rounded-lg border border-danger px-2.5 text-xs font-medium text-danger transition-colors hover:bg-danger-surface disabled:cursor-not-allowed disabled:opacity-50"
@@ -1164,11 +1224,11 @@ export function ListsEditor({
               </div>
             </>
           ) : null}
-          {totalCount === 0 ? (
+          {totalCount === 0 && activeExits.length === 0 ? (
             <p className="px-3 py-10 text-center text-sm text-muted">
               Noch keine Elemente. Füge oben eines hinzu.
             </p>
-          ) : visibleItems.length === 0 ? (
+          ) : visibleItems.length === 0 && activeExits.length === 0 ? (
             <div className="flex flex-col items-center gap-3 px-3 py-10 text-center text-sm text-muted">
               <p>
                 {view.query.trim()
@@ -1200,7 +1260,17 @@ export function ListsEditor({
                 setDropIndex(null);
               }}
             >
-              {visibleItems.map((item, visibleIndex) => {
+              {renderRows.map((row) => {
+                if (row.kind === "exit") {
+                  return (
+                    <ListsExitingRow
+                      key={`exit-${row.entry.key}`}
+                      item={row.entry.item}
+                    />
+                  );
+                }
+                const item = row.item;
+                const visibleIndex = row.visibleIndex;
                 const realIndex = snapshot.items.findIndex(
                   (entry) => entry.id === item.id,
                 );
@@ -1243,6 +1313,7 @@ export function ListsEditor({
                     canMoveDown={
                       rowMovable && visibleIndex < visibleItems.length - 1
                     }
+                    entering={enteringIds.has(item.id)}
                   />
                 );
               })}
@@ -1255,6 +1326,20 @@ export function ListsEditor({
       ) : null}
       {snapshot.confirmDialog !== null ? <ListsConfirmDialog store={store} /> : null}
       {snapshot.helpOpen ? <ListsHelpDialog store={store} /> : null}
+      <svg
+        aria-hidden="true"
+        focusable="false"
+        width="0"
+        height="0"
+        className="pointer-events-none absolute size-0 overflow-hidden"
+      >
+        <symbol id="lists-glyph-trash" viewBox="0 0 24 24">
+          <path d="M3 6h18" />
+          <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+        </symbol>
+      </svg>
     </section>
+    </ListsExitContext.Provider>
   );
 }

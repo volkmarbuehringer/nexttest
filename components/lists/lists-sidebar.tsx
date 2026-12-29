@@ -3,8 +3,10 @@
 import {
   memo,
   useEffect,
+  useId,
   useRef,
   useState,
+  type ChangeEvent,
   type DragEvent as ReactDragEvent,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -12,6 +14,12 @@ import {
 } from "react";
 import { deleteListAction } from "@/app/lists/actions";
 import { ListsUndoNotice } from "@/components/lists/lists-undo-notice";
+import { Tooltip } from "@/components/lists/lists-tooltip";
+import {
+  deriveSidebarSuggestions,
+  filterSidebarSuggestions,
+} from "@/lib/lists-autocomplete";
+import { findTypeaheadTarget, nextFocusIndex } from "@/lib/lists-keyboard";
 import { formatRelativeTimeDE } from "@/lib/lists-format";
 import type { ListsSnapshot, ListsStore } from "@/lib/lists-store";
 import {
@@ -62,6 +70,29 @@ function buildSizeOptions(current: ListsSize): number[] {
   return [...base, current].sort((a, b) => a - b);
 }
 
+function sidebarLinksInNav(nav: HTMLElement | null): HTMLAnchorElement[] {
+  if (!nav) return [];
+  const rows = Array.from(
+    nav.querySelectorAll<HTMLElement>("[data-list-id]"),
+  ).filter((row) => Number.isFinite(Number(row.dataset.listId)));
+  const links: HTMLAnchorElement[] = [];
+  for (const row of rows) {
+    const link = row.querySelector<HTMLAnchorElement>("a[href]");
+    if (link) links.push(link);
+  }
+  return links;
+}
+
+function applyRovingTabIndex(
+  nav: HTMLElement | null,
+  active: HTMLAnchorElement | null,
+): void {
+  const links = sidebarLinksInNav(nav);
+  for (const link of links) {
+    link.setAttribute("tabindex", link === active ? "0" : "-1");
+  }
+}
+
 interface ListsSidebarRowProps {
   entry: ListSummary;
   href: string;
@@ -76,6 +107,8 @@ interface ListsSidebarRowProps {
   copyHereTitle: string;
   duplicateDisabled: boolean;
   menuOpen: boolean;
+  rovingTabIndex: number;
+  onFocusLink: (id: number) => void;
   onToggleMenu: (id: number) => void;
   onMenuAction: (id: number, action: () => void) => void;
 }
@@ -133,6 +166,8 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
   copyHereTitle,
   duplicateDisabled,
   menuOpen,
+  rovingTabIndex,
+  onFocusLink,
   onToggleMenu,
   onMenuAction,
 }: ListsSidebarRowProps) {
@@ -295,6 +330,8 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
         <a
           href={href}
           onClick={handleLinkClick}
+          onFocus={() => onFocusLink(entry.id)}
+          tabIndex={rovingTabIndex}
           aria-current={active ? "page" : undefined}
           title={label}
           className={
@@ -333,19 +370,19 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
             />
             {entry.doneCount + "/" + entry.count}
           </span>
-          <button
+          <Tooltip
+            label="Weitere Aktionen"
             type="button"
             draggable={false}
             data-list-menu-button=""
             aria-expanded={menuOpen}
             aria-controls={"list-row-menu-" + entry.id}
             aria-label={menuLabel}
-            title="Weitere Aktionen"
             onClick={() => onToggleMenu(entry.id)}
             className="lists-list-menu-button"
           >
             <span aria-hidden="true">⋯</span>
-          </button>
+          </Tooltip>
           <div
             id={"list-row-menu-" + entry.id}
             data-list-menu=""
@@ -356,7 +393,8 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
             aria-label={actionLabel}
             className="lists-list-menu"
           >
-            <button
+            <Tooltip
+              label="Liste umbenennen"
               type="button"
               draggable={false}
               data-list-rename-btn=""
@@ -364,15 +402,15 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
                 onMenuAction(entry.id, () => store.startRename(entry.id))
               }
               aria-label={renameLabel}
-              title="Liste umbenennen"
               className="lists-list-action"
             >
               <span aria-hidden="true" className="lists-list-action-icon">
                 <SidebarActionIcon kind="rename" />
               </span>
               <span className="lists-list-action-label">Umbenennen</span>
-            </button>
-            <button
+            </Tooltip>
+            <Tooltip
+              label={copyHereTitle}
               type="button"
               draggable={false}
               data-list-copy-here-btn=""
@@ -383,15 +421,15 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
                 )
               }
               aria-label={'Elemente der geöffneten Liste in "' + label + '" kopieren'}
-              title={copyHereTitle}
               className="lists-list-action disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span aria-hidden="true" className="lists-list-action-icon">
                 <SidebarActionIcon kind="copyHere" />
               </span>
               <span className="lists-list-action-label">Elemente hierher kopieren</span>
-            </button>
-            <button
+            </Tooltip>
+            <Tooltip
+              label="Liste duplizieren"
               type="button"
               draggable={false}
               data-list-copy-btn=""
@@ -402,14 +440,13 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
                 })
               }
               aria-label={'Liste "' + label + '" duplizieren'}
-              title="Liste duplizieren"
               className="lists-list-action disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span aria-hidden="true" className="lists-list-action-icon">
                 <SidebarActionIcon kind="copy" />
               </span>
               <span className="lists-list-action-label">Duplizieren</span>
-            </button>
+            </Tooltip>
             <form
               method="POST"
               action={deleteAction}
@@ -420,19 +457,19 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
             >
               <input type="hidden" name="id" value={entry.id} />
               <input type="hidden" name="returnTo" value={returnTo} />
-              <button
+              <Tooltip
+                label="Liste löschen"
                 type="submit"
                 draggable={false}
                 data-list-delete-btn=""
                 aria-label={deleteLabel}
-                title="Liste löschen"
                 className="lists-list-action lists-list-action-danger"
               >
                 <span aria-hidden="true" className="lists-list-action-icon">
                   <SidebarActionIcon kind="delete" />
                 </span>
                 <span className="lists-list-action-label">Löschen</span>
-              </button>
+              </Tooltip>
             </form>
           </div>
         </>
@@ -454,6 +491,14 @@ export function ListsSidebar({
   const navRef = useRef<HTMLElement>(null);
   const asideRef = useRef<HTMLElement>(null);
   const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState(sidebar.filter);
+  const [searchHighlight, setSearchHighlight] = useState(-1);
+  const searchListboxId = useId();
+  const suggestions = deriveSidebarSuggestions(sidebar.entries);
+  const matches = filterSidebarSuggestions(suggestions, searchQuery);
+  const firstLinkId =
+    sidebar.entries.find((entry) => entry.id !== snapshot.renameListId)?.id ?? null;
   const clockMinute = Math.floor(snapshot.clock / 60_000);
   const openMenuListId =
     openMenuId !== null && sidebar.entries.some((entry) => entry.id === openMenuId)
@@ -537,6 +582,16 @@ export function ListsSidebar({
   }
 
   useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const rows = Array.from(
+      nav.querySelectorAll<HTMLElement>("[data-list-id]"),
+    ).filter((row) => Number.isFinite(Number(row.dataset.listId)));
+    for (const row of rows) row.removeAttribute("tabindex");
+    applyRovingTabIndex(nav, sidebarLinksInNav(nav)[0] ?? null);
+  }, [sidebar.entries, snapshot.renameListId]);
+
+  useEffect(() => {
     const input = searchInputRef.current;
     if (input && normalizeListsFilter(input.value) !== sidebar.filter) {
       input.value = sidebar.filter;
@@ -555,12 +610,73 @@ export function ListsSidebar({
     const selector = '[data-list-id="' + id + '"] a[href]';
     const link = navRef.current?.querySelector<HTMLAnchorElement>(selector);
     if (link) {
+      applyRovingTabIndex(navRef.current, link);
       link.focus({ preventScroll: true });
       store.clearFocusRequest();
     } else if (!sidebar.loading) {
       store.clearFocusRequest();
     }
   }, [snapshot.focusListId, sidebar.entries, sidebar.loading, store]);
+
+  function handleFocusLink(id: number) {
+    const row = navRef.current?.querySelector<HTMLElement>(
+      '[data-list-id="' + id + '"]',
+    );
+    const link = row?.querySelector<HTMLAnchorElement>("a[href]") ?? null;
+    if (link) applyRovingTabIndex(navRef.current, link);
+  }
+
+  function handleSidebarKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    const link = target.closest<HTMLAnchorElement>("a.lists-sidebar-link");
+    if (!link || !navRef.current?.contains(link)) return;
+    const links = sidebarLinksInNav(navRef.current);
+    const index = links.indexOf(link);
+    if (index === -1) return;
+    if (
+      event.key === "ArrowDown" ||
+      event.key === "ArrowUp" ||
+      event.key === "Home" ||
+      event.key === "End"
+    ) {
+      event.preventDefault();
+      const targetIndex = nextFocusIndex(links.length, index, event.key);
+      const nextLink = links[targetIndex];
+      if (nextLink) {
+        applyRovingTabIndex(navRef.current, nextLink);
+        nextLink.focus();
+      }
+      return;
+    }
+    if (event.key === " ") {
+      event.preventDefault();
+      link.click();
+      return;
+    }
+    if (
+      event.key.length === 1 &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey
+    ) {
+      const labels = links.map((item) => ({
+        label:
+          item.querySelector("[data-list-name]")?.textContent ??
+          item.textContent ??
+          "",
+      }));
+      const targetIndex = findTypeaheadTarget(labels, index, event.key);
+      if (targetIndex !== -1) {
+        event.preventDefault();
+        const nextLink = links[targetIndex];
+        if (nextLink) {
+          applyRovingTabIndex(navRef.current, nextLink);
+          nextLink.focus();
+        }
+      }
+    }
+  }
 
   function clearDebounce() {
     if (debounceRef.current !== null) {
@@ -584,28 +700,140 @@ export function ListsSidebar({
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    applyQuery(searchInputRef.current?.value ?? "");
+    const value = searchInputRef.current?.value ?? "";
+    setSearchQuery(value);
+    setSearchOpen(false);
+    setSearchHighlight(-1);
+    applyQuery(value);
+  }
+
+  function openSearchPopup() {
+    const input = searchInputRef.current;
+    const value = input?.value ?? sidebar.filter;
+    const nextMatches = filterSidebarSuggestions(suggestions, value);
+    setSearchQuery(value);
+    setSearchOpen(nextMatches.length > 0);
+    setSearchHighlight(nextMatches.length > 0 ? 0 : -1);
+  }
+
+  function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
+    const value = event.target.value;
+    const nextMatches = filterSidebarSuggestions(suggestions, value);
+    setSearchQuery(value);
+    setSearchOpen(nextMatches.length > 0);
+    setSearchHighlight(nextMatches.length > 0 && value.trim() !== "" ? 0 : -1);
+    scheduleApply(value);
+  }
+
+  function selectSuggestion(suggestion: string) {
+    clearDebounce();
+    const input = searchInputRef.current;
+    setSearchQuery(suggestion);
+    setSearchOpen(false);
+    setSearchHighlight(-1);
+    if (!input) {
+      store.setSidebarFilter(suggestion);
+      return;
+    }
+    input.value = suggestion;
+    input.focus({ preventScroll: true });
+    try {
+      input.setSelectionRange(suggestion.length, suggestion.length);
+    } catch {
+      // Some search input implementations disallow selection range changes.
+    }
+    const form = input.form;
+    if (form && typeof form.requestSubmit === "function") {
+      form.requestSubmit();
+    } else {
+      applyQuery(suggestion);
+    }
+  }
+
+  function submitClearedSearch(input: HTMLInputElement) {
+    const form = input.form;
+    if (form && typeof form.requestSubmit === "function") {
+      form.requestSubmit();
+    } else {
+      applyQuery("");
+    }
   }
 
   function handleSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
-    if (event.key !== "Escape") return;
     const input = searchInputRef.current;
-    if (!input || input.value === "") return;
-    event.preventDefault();
-    input.value = "";
-    applyQuery("");
+    if (!input) return;
+
+    if (event.key === "Escape") {
+      if (searchOpen) {
+        event.preventDefault();
+        clearDebounce();
+        setSearchOpen(false);
+        setSearchHighlight(-1);
+        setSearchQuery(input.value);
+        return;
+      }
+      if (input.value === "") return;
+      event.preventDefault();
+      clearDebounce();
+      input.value = "";
+      setSearchQuery("");
+      setSearchOpen(false);
+      setSearchHighlight(-1);
+      submitClearedSearch(input);
+      return;
+    }
+
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const currentMatches = filterSidebarSuggestions(suggestions, input.value);
+      if (currentMatches.length === 0) return;
+      event.preventDefault();
+      setSearchQuery(input.value);
+      if (!searchOpen) {
+        setSearchOpen(true);
+        setSearchHighlight(
+          event.key === "ArrowDown" ? 0 : currentMatches.length - 1,
+        );
+        return;
+      }
+      setSearchHighlight((current) => {
+        const length = currentMatches.length;
+        if (current < 0) return event.key === "ArrowDown" ? 0 : length - 1;
+        return event.key === "ArrowDown"
+          ? (current + 1) % length
+          : (current - 1 + length) % length;
+      });
+      return;
+    }
+
+    if (event.key === "Enter" && searchOpen) {
+      const currentMatches = filterSidebarSuggestions(suggestions, input.value);
+      const selected =
+        searchHighlight >= 0 ? currentMatches[searchHighlight] : undefined;
+      if (selected !== undefined) {
+        event.preventDefault();
+        selectSuggestion(selected);
+        return;
+      }
+      setSearchOpen(false);
+      setSearchHighlight(-1);
+    }
   }
 
   function handleClearSearch(event: ReactMouseEvent<HTMLAnchorElement>) {
     if (!isPlainLeftClick(event)) return;
     event.preventDefault();
     if (searchInputRef.current) searchInputRef.current.value = "";
+    setSearchQuery("");
+    setSearchOpen(false);
+    setSearchHighlight(-1);
     applyQuery("");
   }
 
   function handleSortChange(value: string) {
     if (!isSidebarSort(value)) return;
     clearDebounce();
+    setSearchOpen(false);
+    setSearchHighlight(-1);
     store.applySidebarQuery({
       filter: searchInputRef.current?.value ?? sidebar.filter,
       sort: value,
@@ -614,6 +842,8 @@ export function ListsSidebar({
 
   function handleSizeChange(value: string) {
     clearDebounce();
+    setSearchOpen(false);
+    setSearchHighlight(-1);
     const size: ListsSize | null =
       value === "all" ? "all" : /^[0-9]+$/.test(value) ? Number(value) : null;
     if (size === null) return;
@@ -664,6 +894,7 @@ export function ListsSidebar({
         tabIndex={-1}
         aria-label="Listen"
         aria-busy={sidebar.loading}
+        onKeyDown={handleSidebarKeyDown}
         className="flex flex-col gap-1 outline-none"
       >
         <form
@@ -674,20 +905,71 @@ export function ListsSidebar({
           className="m-0 mb-2"
         >
           <div className="flex items-center gap-1">
-            <input
-              ref={searchInputRef}
-              id="lists-sidebar-search"
-              type="search"
-              name="filter"
-              defaultValue={sidebar.filter}
-              onChange={(event) => scheduleApply(event.target.value)}
-              onKeyDown={handleSearchKeyDown}
-              placeholder="Listen oder Einträge suchen…"
-              aria-label="Listen und Einträge suchen"
-              autoComplete="off"
-              maxLength={200}
-              className="min-h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm outline-none transition-colors focus:border-accent"
-            />
+            <div className="relative min-w-0 flex-1">
+              <input
+                ref={searchInputRef}
+                id="lists-sidebar-search"
+                type="search"
+                name="filter"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-haspopup="listbox"
+                aria-expanded={searchOpen ? "true" : "false"}
+                aria-controls={searchListboxId}
+                aria-activedescendant={
+                  searchOpen &&
+                  searchHighlight >= 0 &&
+                  matches[searchHighlight] !== undefined
+                    ? `${searchListboxId}-option-${searchHighlight}`
+                    : undefined
+                }
+                defaultValue={sidebar.filter}
+                onChange={handleSearchChange}
+                onFocus={openSearchPopup}
+                onClick={openSearchPopup}
+                onBlur={() => {
+                  setSearchOpen(false);
+                  setSearchHighlight(-1);
+                }}
+                onKeyDown={handleSearchKeyDown}
+                placeholder="Listen oder Einträge suchen…"
+                aria-label="Listen und Einträge suchen"
+                autoComplete="off"
+                maxLength={200}
+                className="min-h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm outline-none transition-colors focus:border-accent"
+              />
+              {searchOpen ? (
+                <div className="absolute left-0 top-full z-30 mt-1 w-full overflow-hidden rounded-lg border border-border bg-surface p-1 shadow-md">
+                  <div
+                    id={searchListboxId}
+                    role="listbox"
+                    aria-label="Filtervorschläge"
+                    className="flex max-h-52 flex-col overflow-auto"
+                  >
+                    {matches.map((suggestion, index) => (
+                      <button
+                        key={suggestion}
+                        id={`${searchListboxId}-option-${index}`}
+                        type="button"
+                        role="option"
+                        aria-selected={index === searchHighlight}
+                        tabIndex={-1}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onPointerEnter={() => setSearchHighlight(index)}
+                        onClick={() => selectSuggestion(suggestion)}
+                        className={`flex min-h-9 w-full items-center rounded-md px-2 text-left text-xs ${
+                          index === searchHighlight
+                            ? "bg-surface-muted text-foreground"
+                            : "text-muted hover:bg-surface-muted"
+                        }`}
+                      >
+                        {suggestion}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
             {activeId !== null ? (
               <input type="hidden" name="load" value={activeId} />
             ) : (
@@ -724,6 +1006,11 @@ export function ListsSidebar({
               </svg>
             </button>
           </div>
+          <span role="status" className="sr-only">
+            {searchQuery.trim() !== "" && matches.length === 0 && !searchOpen
+              ? "Keine Vorschläge."
+              : ""}
+          </span>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <select
               name="sort"
@@ -843,6 +1130,8 @@ export function ListsSidebar({
               }
               duplicateDisabled={snapshot.transferBusy}
               menuOpen={openMenuListId === entry.id}
+              rovingTabIndex={entry.id === firstLinkId ? 0 : -1}
+              onFocusLink={handleFocusLink}
               onToggleMenu={toggleListMenu}
               onMenuAction={runListMenuAction}
             />

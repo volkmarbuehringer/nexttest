@@ -86,6 +86,43 @@
   }
 }
 
+/* Client-safe portaled tooltips for icon-only row/toolbar controls. */
+.lists-tooltip {
+  position: fixed;
+  z-index: 1200;
+  max-width: min(18rem, calc(100vw - 2rem));
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: var(--foreground);
+  color: var(--surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(2px) scale(0.98);
+  transform-origin: bottom center;
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.lists-tooltip[data-open] {
+  opacity: 1;
+  transform: none;
+}
+
+.lists-tooltip[data-instant] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lists-tooltip {
+    transition: none;
+  }
+}
+
 /* Clients grid: below Tailwind's md breakpoint rows become labelled cards. */
 @media (max-width: 767px) {
   .clients-table-wrap {
@@ -525,6 +562,15 @@
   flex: 1 1 220px;
 }
 
+.lists-add-item-input::placeholder {
+  color: var(--muted);
+}
+
+.lists-manual-save[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 @media (max-width: 640px) {
   .lists-add-item-button {
     width: 100%;
@@ -547,6 +593,21 @@
 
 .lists-more-menu-item[hidden] {
   display: none !important;
+}
+
+.lists-more-menu-item[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.lists-more-menu-item[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+.lists-more-menu-item[data-clear-done][aria-disabled="true"]:hover,
+.lists-more-menu-item[data-delete-selected][aria-disabled="true"]:hover,
+.lists-more-menu-item[data-clear-all][aria-disabled="true"]:hover {
+  background: transparent;
 }
 
 @media (max-width: 768px), (hover: none) {

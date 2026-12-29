@@ -1,5 +1,8 @@
+import { flushSync } from "react-dom";
 import { buildVisibleItems, findNestedItemNeighbors } from "@/lib/lists-state";
+import type { ListItem } from "@/lib/list-types";
 import type { ListsStore } from "@/lib/lists-store";
+import { applyListReorder } from "@/lib/lists-view-transition";
 
 /** CSS.escape fallback for older/embedded engines (item ids are usually UUIDs). */
 export function escapeCssId(value: string): string {
@@ -107,16 +110,30 @@ export function moveTopLevelItemWithFocus(
   focus: "action" | "trigger",
 ): void {
   store.closeItemMenu();
-  const moved = store.moveItemVisible(id, direction);
-  if (!moved) return;
-  if (focus === "action") {
-    focusItemAction(id, direction < 0 ? "Nach oben" : "Nach unten");
-  } else {
-    focusItemTrigger(id);
-  }
+  const escaped = escapeCssId(id);
+  const row = document.querySelector<HTMLElement>(`[data-item-id="${escaped}"]`);
+  const container =
+    row?.closest<HTMLElement>('[role="list"]') ??
+    document.querySelector<HTMLElement>('[role="list"]');
+  applyListReorder(container, () => {
+    let moved = false;
+    flushSync(() => {
+      moved = store.moveItemVisible(id, direction);
+    });
+    if (!moved) return;
+    if (focus === "action") {
+      focusItemAction(id, direction < 0 ? "Nach oben" : "Nach unten");
+    } else {
+      focusItemTrigger(id);
+    }
+  });
 }
 
-export function deleteTopLevelItemWithFocus(store: ListsStore, id: string): void {
+export function deleteTopLevelItemWithFocus(
+  store: ListsStore,
+  id: string,
+  onBeforeDelete?: (item: ListItem) => void,
+): void {
   const snapshot = store.getSnapshot();
   const visible = buildVisibleItems(
     snapshot.items,
@@ -136,6 +153,7 @@ export function deleteTopLevelItemWithFocus(store: ListsStore, id: string): void
     return;
   }
   const nextFocusId = visible[index + 1]?.id ?? visible[index - 1]?.id ?? null;
+  onBeforeDelete?.(visible[index]!);
   store.closeItemMenu();
   store.deleteItem(id);
   focusItemTrigger(nextFocusId);

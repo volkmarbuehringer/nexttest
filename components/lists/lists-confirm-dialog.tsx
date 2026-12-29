@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useListsExitRegistrar } from "@/components/lists/lists-row-exit";
 import type { ListsStore } from "@/lib/lists-store";
 
 export function ListsConfirmDialog({ store }: { store: ListsStore }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const registerExit = useListsExitRegistrar();
   const confirm = store.getSnapshot().confirmDialog;
 
   useEffect(() => {
@@ -55,7 +57,12 @@ export function ListsConfirmDialog({ store }: { store: ListsStore }) {
           <button
             type="button"
             data-confirm-accept=""
-            onClick={() => store.resolveConfirm(true)}
+            onClick={() => {
+              if (confirm && confirm.action.kind === "clearAll") {
+                registerExit?.(store.getSnapshot().items);
+              }
+              store.resolveConfirm(true);
+            }}
             className="inline-flex min-h-10 items-center justify-center rounded-lg bg-danger px-3 text-sm font-semibold text-background transition-colors hover:opacity-90"
           >
             {confirm.confirmLabel}

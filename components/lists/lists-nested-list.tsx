@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ListsItemMeta } from "@/components/lists/lists-meta";
+import { Tooltip } from "@/components/lists/lists-tooltip";
 import {
   deleteNestedItemWithFocus,
   moveNestedItemWithFocus,
@@ -93,19 +94,19 @@ function NestedRowMenu({ child, index, total, menuOpen, store }: NestedMenuButto
   const isContainer = isNestedListItem(child);
   return (
     <>
-      <button
+      <Tooltip
+        label="Weitere Aktionen"
         type="button"
         draggable={false}
         data-nested-item-menu-button={id}
         aria-label={`Weitere Aktionen für ${label}`}
         aria-expanded={menuOpen}
         aria-controls={`nested-item-menu-${id}`}
-        title="Weitere Aktionen"
         onClick={() => store.toggleItemMenu(id)}
         className="lists-nested-item-menu-button"
       >
         ⋯
-      </button>
+      </Tooltip>
       {menuOpen ? (
         <div
           id={`nested-item-menu-${id}`}
