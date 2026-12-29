@@ -38,9 +38,6 @@ const CONTROL_CLASS =
 const SEARCH_BUTTON =
   "inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted transition-colors hover:bg-surface-muted hover:text-foreground";
 
-const MENU_ITEM =
-  "flex min-h-10 w-full items-center rounded-md px-2 text-left text-sm transition-colors";
-
 function isPlainLeftClick(event: {
   defaultPrevented: boolean;
   button: number;
@@ -78,6 +75,48 @@ interface ListsSidebarRowProps {
   canCopyHere: boolean;
   copyHereTitle: string;
   duplicateDisabled: boolean;
+  menuOpen: boolean;
+  onToggleMenu: (id: number) => void;
+  onMenuAction: (id: number, action: () => void) => void;
+}
+
+function SidebarActionIcon({ kind }: { kind: "rename" | "copyHere" | "copy" | "delete" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-4"
+    >
+      {kind === "rename" ? (
+        <>
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </>
+      ) : kind === "copyHere" ? (
+        <>
+          <path d="M5 12h14" />
+          <path d="m13 6 6 6-6 6" />
+        </>
+      ) : kind === "copy" ? (
+        <>
+          <rect x="9" y="9" width="11" height="11" rx="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </>
+      ) : (
+        <>
+          <path d="M3 6h18" />
+          <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+        </>
+      )}
+    </svg>
+  );
 }
 
 const ListsSidebarRow = memo(function ListsSidebarRow({
@@ -93,8 +132,10 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
   canCopyHere,
   copyHereTitle,
   duplicateDisabled,
+  menuOpen,
+  onToggleMenu,
+  onMenuAction,
 }: ListsSidebarRowProps) {
-  const detailsRef = useRef<HTMLDetailsElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const displayName = entry.title.trim() || entry.description.trim();
   const untitled = displayName === "";
@@ -106,17 +147,6 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
   const actionLabel = 'Aktionen für "' + label + '"';
   const deleteLabel = 'Liste "' + label + '" löschen';
 
-  function closeMenu() {
-    if (detailsRef.current) detailsRef.current.open = false;
-  }
-
-  function handleDetailsKeyDown(event: ReactKeyboardEvent<HTMLDetailsElement>) {
-    if (event.key !== "Escape" || !detailsRef.current?.open) return;
-    event.preventDefault();
-    closeMenu();
-    detailsRef.current.querySelector("summary")?.focus();
-  }
-
   function handleLinkClick(event: ReactMouseEvent<HTMLAnchorElement>) {
     if (!isPlainLeftClick(event)) return;
     event.preventDefault();
@@ -125,20 +155,10 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
 
   function handleDeleteSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    closeMenu();
-    void store.deleteList(entry.id);
+    onMenuAction(entry.id, () => {
+      void store.deleteList(entry.id);
+    });
   }
-
-  useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
-      const details = detailsRef.current;
-      if (!details?.open) return;
-      if (event.target instanceof Node && details.contains(event.target)) return;
-      details.open = false;
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, []);
 
   function handleRowDragStart(event: ReactDragEvent<HTMLDivElement>) {
     if (renaming) {
@@ -146,7 +166,11 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
       return;
     }
     const target = event.target as HTMLElement;
-    if (target.closest("button, input, textarea, summary, form, [data-list-menu]")) {
+    if (
+      target.closest(
+        "button, input, textarea, summary, form, [data-list-menu], [data-list-menu-button]",
+      )
+    ) {
       event.preventDefault();
       return;
     }
@@ -243,9 +267,7 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
         setDragOver(false);
         store.endListDrag();
       }}
-      className={`relative flex items-start gap-1 rounded-lg ${
-        dragOver ? "ring-2 ring-accent" : ""
-      }`}
+      className={`lists-sidebar-row rounded-lg ${dragOver ? "ring-2 ring-accent" : ""}`}
     >
       {renaming ? (
         <input
@@ -276,7 +298,7 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
           aria-current={active ? "page" : undefined}
           title={label}
           className={
-            "flex min-h-12 min-w-0 flex-1 flex-col justify-center rounded-lg px-2 py-1 text-left text-sm transition-colors " +
+            "lists-sidebar-link flex min-h-12 min-w-0 flex-1 flex-col justify-center rounded-lg px-2 py-1 text-left text-sm transition-colors " +
             (active
               ? "bg-surface-muted font-semibold text-foreground"
               : "text-foreground hover:bg-surface-muted")
@@ -299,7 +321,7 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
             data-list-count=""
             title={entry.doneCount + " von " + entry.count + " erledigt"}
             aria-label={entry.doneCount + " von " + entry.count + " erledigt"}
-            className="mt-3 inline-flex h-5 min-w-5 shrink-0 items-center justify-center gap-1 rounded-full bg-surface-muted px-1.5 text-xs font-semibold text-muted tabular-nums"
+            className="lists-list-count inline-flex h-5 min-w-5 shrink-0 items-center justify-center gap-1 rounded-full bg-surface-muted px-1.5 text-xs font-semibold text-muted tabular-nums"
           >
             <span
               aria-hidden="true"
@@ -311,94 +333,108 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
             />
             {entry.doneCount + "/" + entry.count}
           </span>
-          <details
-            ref={detailsRef}
-            className="group/menu relative shrink-0"
-            onKeyDown={handleDetailsKeyDown}
+          <button
+            type="button"
+            draggable={false}
+            data-list-menu-button=""
+            aria-expanded={menuOpen}
+            aria-controls={"list-row-menu-" + entry.id}
+            aria-label={menuLabel}
+            title="Weitere Aktionen"
+            onClick={() => onToggleMenu(entry.id)}
+            className="lists-list-menu-button"
           >
-            <summary
-              data-list-menu-button=""
-              aria-label={menuLabel}
-              title="Weitere Aktionen"
-              className="flex size-11 cursor-pointer list-none items-center justify-center rounded-lg text-base text-muted transition-colors hover:bg-surface-muted hover:text-foreground [&::-webkit-details-marker]:hidden"
+            <span aria-hidden="true">⋯</span>
+          </button>
+          <div
+            id={"list-row-menu-" + entry.id}
+            data-list-menu=""
+            data-list-actions-overlay={entry.id}
+            data-list-menu-open={menuOpen ? "" : undefined}
+            draggable={false}
+            role="group"
+            aria-label={actionLabel}
+            className="lists-list-menu"
+          >
+            <button
+              type="button"
+              draggable={false}
+              data-list-rename-btn=""
+              onClick={() =>
+                onMenuAction(entry.id, () => store.startRename(entry.id))
+              }
+              aria-label={renameLabel}
+              title="Liste umbenennen"
+              className="lists-list-action"
             >
-              <span aria-hidden="true">⋯</span>
-            </summary>
-            <div
-              id={"list-row-menu-" + entry.id}
-              data-list-menu=""
-              role="group"
-              aria-label={actionLabel}
-              className="absolute right-0 top-full z-30 mt-1 flex w-48 flex-col gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-lg"
+              <span aria-hidden="true" className="lists-list-action-icon">
+                <SidebarActionIcon kind="rename" />
+              </span>
+              <span className="lists-list-action-label">Umbenennen</span>
+            </button>
+            <button
+              type="button"
+              draggable={false}
+              data-list-copy-here-btn=""
+              disabled={!canCopyHere}
+              onClick={() =>
+                onMenuAction(entry.id, () =>
+                  store.requestCopyOpenListInto(entry.id, label),
+                )
+              }
+              aria-label={'Elemente der geöffneten Liste in "' + label + '" kopieren'}
+              title={copyHereTitle}
+              className="lists-list-action disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <button
-                type="button"
-                data-list-rename-btn=""
-                onClick={() => {
-                  closeMenu();
-                  store.startRename(entry.id);
-                }}
-                aria-label={renameLabel}
-                title="Liste umbenennen"
-                className={MENU_ITEM + " text-foreground hover:bg-surface-muted"}
-              >
-                Umbenennen
-              </button>
-              <button
-                type="button"
-                data-list-copy-here-btn=""
-                disabled={!canCopyHere}
-                onClick={() => {
-                  closeMenu();
-                  store.requestCopyOpenListInto(entry.id, label);
-                }}
-                aria-label={'Elemente der geöffneten Liste in "' + label + '" kopieren'}
-                title={copyHereTitle}
-                className={
-                  MENU_ITEM +
-                  " text-foreground hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
-                }
-              >
-                Elemente hierher kopieren
-              </button>
-              <button
-                type="button"
-                data-list-copy-btn=""
-                disabled={duplicateDisabled}
-                onClick={() => {
-                  closeMenu();
+              <span aria-hidden="true" className="lists-list-action-icon">
+                <SidebarActionIcon kind="copyHere" />
+              </span>
+              <span className="lists-list-action-label">Elemente hierher kopieren</span>
+            </button>
+            <button
+              type="button"
+              draggable={false}
+              data-list-copy-btn=""
+              disabled={duplicateDisabled}
+              onClick={() =>
+                onMenuAction(entry.id, () => {
                   void store.duplicateList(entry.id);
-                }}
-                aria-label={'Liste "' + label + '" duplizieren'}
-                title="Liste duplizieren"
-                className={
-                  MENU_ITEM +
-                  " text-foreground hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
-                }
+                })
+              }
+              aria-label={'Liste "' + label + '" duplizieren'}
+              title="Liste duplizieren"
+              className="lists-list-action disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span aria-hidden="true" className="lists-list-action-icon">
+                <SidebarActionIcon kind="copy" />
+              </span>
+              <span className="lists-list-action-label">Duplizieren</span>
+            </button>
+            <form
+              method="POST"
+              action={deleteAction}
+              onSubmit={handleDeleteSubmit}
+              data-undo-delete=""
+              draggable={false}
+              className="lists-list-action-form"
+            >
+              <input type="hidden" name="id" value={entry.id} />
+              <input type="hidden" name="returnTo" value={returnTo} />
+              <button
+                type="submit"
+                draggable={false}
+                data-list-delete-btn=""
+                aria-label={deleteLabel}
+                title="Liste löschen"
+                className="lists-list-action lists-list-action-danger"
               >
-                Duplizieren
+                <span aria-hidden="true" className="lists-list-action-icon">
+                  <SidebarActionIcon kind="delete" />
+                </span>
+                <span className="lists-list-action-label">Löschen</span>
               </button>
-              <form
-                method="POST"
-                action={deleteAction}
-                onSubmit={handleDeleteSubmit}
-                data-undo-delete=""
-                className="m-0 p-0"
-              >
-                <input type="hidden" name="id" value={entry.id} />
-                <input type="hidden" name="returnTo" value={returnTo} />
-                <button
-                  type="submit"
-                  data-list-delete-btn=""
-                  aria-label={deleteLabel}
-                  title="Liste löschen"
-                  className={MENU_ITEM + " text-danger hover:bg-danger-surface"}
-                >
-                  Löschen
-                </button>
-              </form>
-            </div>
-          </details>
+            </form>
+          </div>
         </>
       ) : null}
     </div>
@@ -416,7 +452,89 @@ export function ListsSidebar({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<number | null>(null);
   const navRef = useRef<HTMLElement>(null);
+  const asideRef = useRef<HTMLElement>(null);
+  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
   const clockMinute = Math.floor(snapshot.clock / 60_000);
+  const openMenuListId =
+    openMenuId !== null && sidebar.entries.some((entry) => entry.id === openMenuId)
+      ? openMenuId
+      : null;
+
+  // Hydration markers for browser suites that wait for delegated listeners
+  // before clicking controls wired after mount.
+  useEffect(() => {
+    const aside = asideRef.current;
+    if (!aside) return;
+    aside.setAttribute("data-lists-search-ready", "true");
+    aside.setAttribute("data-lists-row-actions-ready", "true");
+    return () => {
+      aside.removeAttribute("data-lists-search-ready");
+      aside.removeAttribute("data-lists-row-actions-ready");
+    };
+  }, []);
+
+  // Move focus to the first available action when a row menu opens.
+  useEffect(() => {
+    if (openMenuListId === null) return;
+    const menu = navRef.current?.querySelector<HTMLElement>(
+      `[data-list-id="${openMenuListId}"] [data-list-menu]`,
+    );
+    const first = menu?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+    first?.focus();
+  }, [openMenuListId]);
+
+  // Outside pointerdown and Escape dismiss; Escape returns focus to the kebab.
+  useEffect(() => {
+    if (openMenuListId === null) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest("[data-list-menu]") || target.closest("[data-list-menu-button]")) {
+        return;
+      }
+      setOpenMenuId(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const trigger = navRef.current?.querySelector<HTMLButtonElement>(
+        `[data-list-id="${openMenuListId}"] [data-list-menu-button]`,
+      );
+      setOpenMenuId(null);
+      if (trigger?.isConnected) trigger.focus();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMenuListId]);
+
+  function toggleListMenu(id: number) {
+    setOpenMenuId((current) => (current === id ? null : id));
+  }
+
+  function runListMenuAction(id: number, action: () => void) {
+    const trigger = navRef.current?.querySelector<HTMLButtonElement>(
+      `[data-list-id="${id}"] [data-list-menu-button]`,
+    );
+    const menu = navRef.current?.querySelector<HTMLElement>(
+      `[data-list-id="${id}"] [data-list-menu]`,
+    );
+    setOpenMenuId(null);
+    action();
+    window.setTimeout(() => {
+      if (!trigger?.isConnected) return;
+      const active = document.activeElement;
+      if (
+        active === null ||
+        active === document.body ||
+        (menu?.contains(active) ?? false)
+      ) {
+        trigger.focus();
+      }
+    }, 0);
+  }
 
   useEffect(() => {
     const input = searchInputRef.current;
@@ -535,8 +653,10 @@ export function ListsSidebar({
 
   return (
     <aside
+      ref={asideRef}
+      id="sidebar-shell-nav"
       data-lists-sidebar=""
-      className="flex flex-col rounded-2xl border border-border bg-surface p-3 shadow-sm md:sticky md:top-6"
+      className="lists-sidebar-panel flex flex-col rounded-2xl border border-border bg-surface p-3 shadow-sm"
     >
       <nav
         ref={navRef}
@@ -722,6 +842,9 @@ export function ListsSidebar({
                       : "Elemente der geöffneten Liste hierher kopieren"
               }
               duplicateDisabled={snapshot.transferBusy}
+              menuOpen={openMenuListId === entry.id}
+              onToggleMenu={toggleListMenu}
+              onMenuAction={runListMenuAction}
             />
           ))}
         </div>

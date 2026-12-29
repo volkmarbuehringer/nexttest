@@ -19,9 +19,24 @@ export function ListsHelpDialog({ store }: { store: ListsStore }) {
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    const previous =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!dialog.open) dialog.showModal();
+    // Keep the source focus contract: opening lands on the close button.
+    dialog.querySelector<HTMLElement>("[data-help-close]")?.focus();
     return () => {
+      const active = document.activeElement;
       if (dialog.open) dialog.close();
+      if (
+        previous &&
+        previous.isConnected &&
+        (active === null ||
+          active === document.body ||
+          active === dialog ||
+          dialog.contains(active))
+      ) {
+        previous.focus();
+      }
     };
   }, []);
 
@@ -53,7 +68,6 @@ export function ListsHelpDialog({ store }: { store: ListsStore }) {
             data-help-close=""
             aria-label="Hilfe schließen"
             title="Schließen"
-            autoFocus
             onClick={() => store.closeHelp()}
             className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
           >

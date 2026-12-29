@@ -3,6 +3,11 @@
 import { memo, useId, useMemo, useState, type KeyboardEvent } from "react";
 import { ListsItemMeta } from "@/components/lists/lists-meta";
 import { ListsNestedList } from "@/components/lists/lists-nested-list";
+import {
+  deleteTopLevelItemWithFocus,
+  focusItemKebabNow,
+  moveTopLevelItemWithFocus,
+} from "@/components/lists/lists-row-menu";
 import { UNTITLED_LIST_LABEL, type ItemPriority, type ListItem } from "@/lib/list-types";
 import {
   currentTagToken,
@@ -28,10 +33,13 @@ export interface ListsItemRowProps {
   dragging?: boolean;
   dropIndicator?: "before" | "after" | null;
   tabIndex?: number;
+  /** Shared row menu state; nested menus live under the same open id. */
+  openItemMenuId?: string | null;
+  /** False while a view filter/order locks the ↑/↓ actions. */
+  rowMovable?: boolean;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
 }
-
-const ROW_ACTION_CLASS =
-  "inline-flex size-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground";
 
 const META_FIELD_CLASS =
   "rounded-lg border border-border bg-background px-2 py-1 text-xs outline-none transition-colors focus:border-accent";
@@ -187,7 +195,9 @@ function ListsItemEditForm({
                   role="option"
                   aria-selected={index === highlight}
                   className={`flex min-h-9 w-full items-center rounded-md px-2 text-left text-xs ${
-                    index === highlight ? "bg-surface-muted text-foreground" : "text-muted hover:bg-surface-muted"
+                    index === highlight
+                      ? "bg-surface-muted text-foreground"
+                      : "text-muted hover:bg-surface-muted"
                   }`}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => applyTag(tag)}
@@ -207,23 +217,70 @@ function ListsItemEditForm({
           ) : null}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => store.saveEdit()}
-          className="min-h-10 rounded-lg bg-accent px-3 text-xs font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
-        >
-          Speichern
-        </button>
-        <button
-          type="button"
-          onClick={() => store.cancelEdit()}
-          className="min-h-10 rounded-lg border border-border bg-background px-3 text-xs font-medium transition-colors hover:bg-surface-muted"
-        >
-          Abbrechen
-        </button>
-      </div>
     </div>
+  );
+}
+
+interface RowActionButtonProps {
+  action: string;
+  label: string;
+  title?: string;
+  disabled?: boolean;
+  danger?: boolean;
+  first?: boolean;
+  last?: boolean;
+  onClick: () => void;
+}
+
+function RowActionButton({
+  action,
+  label,
+  title,
+  disabled = false,
+  danger = false,
+  first = false,
+  last = false,
+  onClick,
+}: RowActionButtonProps) {
+  const classes = [
+    "lists-row-action",
+    first ? "lists-row-action-first" : "",
+    last ? "lists-row-action-last" : "",
+    danger ? "lists-row-action-danger" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <button
+      type="button"
+      draggable={false}
+      data-row-action={action}
+      aria-label={label}
+      title={title ?? label}
+      aria-disabled={disabled ? "true" : undefined}
+      data-disabled={disabled ? "" : undefined}
+      onClick={() => {
+        if (disabled) return;
+        onClick();
+      }}
+      className={classes}
+    >
+      {label === "Nach oben" ? (
+        "↑"
+      ) : label === "Nach unten" ? (
+        "↓"
+      ) : label === "Bearbeiten" ? (
+        "✎"
+      ) : label === "In Liste verschieben" ? (
+        "→"
+      ) : label === "Löschen" ? (
+        "✕"
+      ) : label === "Speichern" ? (
+        "✓"
+      ) : (
+        "✕"
+      )}
+    </button>
   );
 }
 
@@ -240,7 +297,13 @@ export const ListsItemRow = memo(function ListsItemRow({
   dragging = false,
   dropIndicator = null,
   tabIndex = -1,
+  openItemMenuId = null,
+  rowMovable = true,
+  canMoveUp = false,
+  canMoveDown = false,
 }: ListsItemRowProps) {
+  const nestedList = isNestedListItem(item);
+  const menuOpen = !editDraft && openItemMenuId === item.id;
   const interactionClass = `${grabbed ? "ring-2 ring-accent" : ""} ${
     dragging ? "opacity-40" : ""
   } ${
@@ -258,10 +321,22 @@ export const ListsItemRow = memo(function ListsItemRow({
       onChange={() => store.toggleSelectItem(item.id)}
       aria-label={selected ? "Element von der Auswahl entfernen" : "Element auswählen"}
       title={selected ? "Element von der Auswahl entfernen" : "Element auswählen"}
-      className="mt-3 size-4 shrink-0"
+      className="lists-select-checkbox mt-3 shrink-0"
     />
   );
-  if (isNestedListItem(item)) {
+
+  function editItem(): void {
+    store.closeItemMenu();
+    store.startEdit(item.id);
+  }
+
+  function moveToList(): void {
+    store.closeItemMenu();
+    focusItemKebabNow(item.id);
+    store.openTargetPicker("move", [item.id]);
+  }
+
+  if (nestedList) {
     const children = item.items ?? [];
     const doneCount = children.filter(
       (child) => !isNestedListItem(child) && child.done === true,
@@ -271,22 +346,26 @@ export const ListsItemRow = memo(function ListsItemRow({
         role="listitem"
         data-item-id={item.id}
         data-item-kind="list"
+        data-item-actions-open={menuOpen ? "" : undefined}
         data-grabbed={grabbed ? "" : undefined}
         data-dragging={dragging ? "" : undefined}
         data-drop-indicator={dropIndicator ?? undefined}
         tabIndex={tabIndex}
         draggable={draggable}
-        className={`flex flex-wrap items-start gap-2 px-3 py-2.5 text-sm ${interactionClass}`}
+        className={`lists-item-row lists-item-row-nested ${interactionClass}`}
       >
         {selectionCheckbox}
+        <span data-grip="" aria-hidden="true" className="lists-item-grip">
+          ⠿
+        </span>
         <span
           aria-hidden="true"
           title="Eingefügte Liste"
-          className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-muted text-xs text-accent"
+          className="lists-nested-list-marker mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-muted text-xs text-accent"
         >
           ▤
         </span>
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="lists-item-main flex min-w-0 flex-1 flex-col">
           <span
             title="Eingefügte Liste (Titel schreibgeschützt)"
             className="break-words font-semibold"
@@ -317,19 +396,119 @@ export const ListsItemRow = memo(function ListsItemRow({
             store={store}
             editingNestedId={editingNestedId ?? null}
             nestedEditText={nestedEditText ?? ""}
+            openItemMenuId={openItemMenuId}
           />
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={() => store.deleteItem(item.id)}
-            aria-label={`Liste "${item.label || UNTITLED_LIST_LABEL}" löschen`}
-            title="Löschen"
-            className="inline-flex size-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger-surface hover:text-danger"
-          >
-            <span aria-hidden="true">✕</span>
-          </button>
+        <button
+          type="button"
+          draggable={false}
+          data-item-menu-button={item.id}
+          aria-label={`Weitere Aktionen für ${item.label || UNTITLED_LIST_LABEL}`}
+          aria-expanded={menuOpen}
+          aria-controls={`item-row-menu-${item.id}`}
+          title="Weitere Aktionen"
+          onClick={() => store.toggleItemMenu(item.id)}
+          className="lists-item-menu-button"
+        >
+          ⋯
+        </button>
+        <div
+          draggable={false}
+          data-item-actions=""
+          className="lists-item-actions"
+        >
+          <RowActionButton
+            action="move"
+            label="In Liste verschieben"
+            first
+            onClick={moveToList}
+          />
+          <RowActionButton
+            action="delete"
+            label="Löschen"
+            danger
+            last={!rowMovable}
+            onClick={() => deleteTopLevelItemWithFocus(store, item.id)}
+          />
+          {rowMovable ? (
+            <>
+              <RowActionButton
+                action="up"
+                label="Nach oben"
+                disabled={!canMoveUp}
+                onClick={() =>
+                  moveTopLevelItemWithFocus(store, item.id, -1, "action")
+                }
+              />
+              <RowActionButton
+                action="down"
+                label="Nach unten"
+                disabled={!canMoveDown}
+                last
+                onClick={() =>
+                  moveTopLevelItemWithFocus(store, item.id, 1, "action")
+                }
+              />
+            </>
+          ) : null}
         </div>
+        {menuOpen ? (
+          <div
+            id={`item-row-menu-${item.id}`}
+            draggable={false}
+            data-item-menu={item.id}
+            role="group"
+            aria-label="Element-Aktionen"
+            className="lists-item-menu"
+          >
+            {rowMovable ? (
+              <>
+                <button
+                  type="button"
+                  data-row-action="menu-up"
+                  aria-disabled={!canMoveUp ? "true" : undefined}
+                  data-disabled={!canMoveUp ? "" : undefined}
+                  onClick={() => {
+                    if (!canMoveUp) return;
+                    moveTopLevelItemWithFocus(store, item.id, -1, "trigger");
+                  }}
+                  className="lists-item-menu-action"
+                >
+                  Nach oben
+                </button>
+                <button
+                  type="button"
+                  data-row-action="menu-down"
+                  aria-disabled={!canMoveDown ? "true" : undefined}
+                  data-disabled={!canMoveDown ? "" : undefined}
+                  onClick={() => {
+                    if (!canMoveDown) return;
+                    moveTopLevelItemWithFocus(store, item.id, 1, "trigger");
+                  }}
+                  className="lists-item-menu-action"
+                >
+                  Nach unten
+                </button>
+              </>
+            ) : null}
+            <button
+              type="button"
+              data-row-action="menu-move"
+              onClick={moveToList}
+              className="lists-item-menu-action"
+            >
+              In Liste verschieben
+            </button>
+            <button
+              type="button"
+              data-row-action="delete"
+              onClick={() => deleteTopLevelItemWithFocus(store, item.id)}
+              className="lists-item-menu-action lists-item-menu-action-danger"
+            >
+              Löschen
+            </button>
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -355,15 +534,26 @@ export const ListsItemRow = memo(function ListsItemRow({
     <div
       role="listitem"
       data-item-id={item.id}
+      data-item-actions-open={menuOpen ? "" : undefined}
       data-grabbed={grabbed ? "" : undefined}
       data-dragging={dragging ? "" : undefined}
       data-drop-indicator={dropIndicator ?? undefined}
       tabIndex={tabIndex}
       draggable={draggable}
-      className={`flex flex-wrap items-start gap-2 px-3 py-2 ${interactionClass}`}
+      className={`lists-item-row ${interactionClass}`}
       onKeyDown={onRowKeyDown}
+      onDoubleClick={(event) => {
+        if (editDraft) return;
+        const target = event.target as HTMLElement;
+        if (target.closest("input, button, a, textarea, select")) return;
+        store.closeItemMenu();
+        store.startEdit(item.id);
+      }}
     >
       {selectionCheckbox}
+      <span data-grip="" aria-hidden="true" className="lists-item-grip">
+        ⠿
+      </span>
       <input
         type="checkbox"
         data-done-item={item.id}
@@ -371,17 +561,16 @@ export const ListsItemRow = memo(function ListsItemRow({
         onChange={() => store.toggleItem(item.id)}
         aria-label={done ? "Als offen markieren" : "Als erledigt markieren"}
         title={done ? "Als offen markieren" : "Als erledigt markieren"}
-        className="mt-3 size-4 shrink-0"
+        className="lists-done-checkbox mt-3 shrink-0"
       />
       {editDraft ? (
         <ListsItemEditForm store={store} draft={editDraft} tagOptions={tagOptions ?? []} />
       ) : (
         <>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5 self-center">
+          <div className="lists-item-main flex min-w-0 flex-1 flex-col gap-0.5 self-center">
             <span
               title="Doppelklick zum Bearbeiten"
-              onDoubleClick={() => store.startEdit(item.id)}
-              className={`min-w-0 self-center whitespace-pre-wrap break-words text-sm ${
+              className={`min-w-0 whitespace-pre-wrap break-words text-sm ${
                 done ? "text-muted line-through" : ""
               }`}
             >
@@ -389,28 +578,150 @@ export const ListsItemRow = memo(function ListsItemRow({
             </span>
             <ListsItemMeta item={item} onTagClick={(tag) => store.applyTagFilter(tag)} />
           </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => store.startEdit(item.id)}
-              aria-label={`Element "${item.label}" bearbeiten`}
-              title="Bearbeiten"
-              className={ROW_ACTION_CLASS}
-            >
-              <span aria-hidden="true">✎</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => store.deleteItem(item.id)}
-              aria-label={`Element "${item.label}" löschen`}
-              title="Löschen"
-              className="inline-flex size-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger-surface hover:text-danger"
-            >
-              <span aria-hidden="true">✕</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            draggable={false}
+            data-item-menu-button={item.id}
+            aria-label={`Weitere Aktionen für ${item.label}`}
+            aria-expanded={menuOpen}
+            aria-controls={`item-row-menu-${item.id}`}
+            title="Weitere Aktionen"
+            onClick={() => store.toggleItemMenu(item.id)}
+            className="lists-item-menu-button"
+          >
+            ⋯
+          </button>
         </>
       )}
+      <div
+        draggable={false}
+        data-item-actions=""
+        className={`lists-item-actions ${editDraft ? "is-editing" : ""}`}
+      >
+        {editDraft ? (
+          <>
+            <RowActionButton
+              action="save"
+              label="Speichern"
+              first
+              onClick={() => store.saveEdit()}
+            />
+            <RowActionButton
+              action="cancel"
+              label="Abbrechen"
+              last
+              onClick={() => store.cancelEdit()}
+            />
+          </>
+        ) : (
+          <>
+            <RowActionButton
+              action="edit"
+              label="Bearbeiten"
+              first
+              onClick={editItem}
+            />
+            <RowActionButton
+              action="move"
+              label="In Liste verschieben"
+              onClick={moveToList}
+            />
+            <RowActionButton
+              action="delete"
+              label="Löschen"
+              danger
+              last={!rowMovable}
+              onClick={() => deleteTopLevelItemWithFocus(store, item.id)}
+            />
+            {rowMovable ? (
+              <>
+                <RowActionButton
+                  action="up"
+                  label="Nach oben"
+                  disabled={!canMoveUp}
+                  onClick={() =>
+                    moveTopLevelItemWithFocus(store, item.id, -1, "action")
+                  }
+                />
+                <RowActionButton
+                  action="down"
+                  label="Nach unten"
+                  disabled={!canMoveDown}
+                  last
+                  onClick={() =>
+                    moveTopLevelItemWithFocus(store, item.id, 1, "action")
+                  }
+                />
+              </>
+            ) : null}
+          </>
+        )}
+      </div>
+      {menuOpen ? (
+        <div
+          id={`item-row-menu-${item.id}`}
+          draggable={false}
+          data-item-menu={item.id}
+          role="group"
+          aria-label="Element-Aktionen"
+          className="lists-item-menu"
+        >
+          <button
+            type="button"
+            data-row-action="edit"
+            onClick={editItem}
+            className="lists-item-menu-action"
+          >
+            Bearbeiten
+          </button>
+          {rowMovable ? (
+            <>
+              <button
+                type="button"
+                data-row-action="menu-up"
+                aria-disabled={!canMoveUp ? "true" : undefined}
+                data-disabled={!canMoveUp ? "" : undefined}
+                onClick={() => {
+                  if (!canMoveUp) return;
+                  moveTopLevelItemWithFocus(store, item.id, -1, "trigger");
+                }}
+                className="lists-item-menu-action"
+              >
+                Nach oben
+              </button>
+              <button
+                type="button"
+                data-row-action="menu-down"
+                aria-disabled={!canMoveDown ? "true" : undefined}
+                data-disabled={!canMoveDown ? "" : undefined}
+                onClick={() => {
+                  if (!canMoveDown) return;
+                  moveTopLevelItemWithFocus(store, item.id, 1, "trigger");
+                }}
+                className="lists-item-menu-action"
+              >
+                Nach unten
+              </button>
+            </>
+          ) : null}
+          <button
+            type="button"
+            data-row-action="menu-move"
+            onClick={moveToList}
+            className="lists-item-menu-action"
+          >
+            In Liste verschieben
+          </button>
+          <button
+            type="button"
+            data-row-action="delete"
+            onClick={() => deleteTopLevelItemWithFocus(store, item.id)}
+            className="lists-item-menu-action lists-item-menu-action-danger"
+          >
+            Löschen
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 });

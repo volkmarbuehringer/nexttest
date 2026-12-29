@@ -175,3 +175,793 @@
     text-align: center;
   }
 }
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Lists (/lists) compact/touch layout and row menus.
+   Mirrors remix3test's lists-layout/lists-styles behavior in plain CSS:
+   the breakpoints below are the source contract (max-width 768 phone drawer,
+   max-width 900 / hover:none compact item rows, min-width 901 desktop hover
+   overlays). Keep these in sync with lists-compact-layout.test.e2e.ts.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.lists-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 769px) {
+  .lists-shell {
+    grid-template-columns: clamp(220px, 24vw, 300px) minmax(0, 1fr);
+  }
+}
+
+.lists-editor-column {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+/* Phone-only sidebar drawer + toggle. */
+.lists-sidebar-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 769px) {
+  .lists-sidebar-panel {
+    position: sticky;
+    top: 1.5rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .lists-sidebar-panel {
+    position: static;
+    display: none;
+    max-height: 70vh;
+  }
+
+  .lists-sidebar-panel.is-open {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+}
+
+.lists-sidebar-toggle {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .lists-sidebar-toggle {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    margin-bottom: 0.5rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--surface-muted);
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+}
+
+/* Saved-list rows: kebab stays visible; desktop reveals a hover/focus icon
+   overlay beside it, narrow/touch opens the same actions as an inline menu. */
+.lists-sidebar-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 2px;
+}
+
+.lists-sidebar-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.lists-list-count {
+  margin-left: auto;
+}
+
+.lists-list-menu-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lists-list-menu-button:hover,
+.lists-list-menu-button[aria-expanded="true"] {
+  background: var(--surface-muted);
+  color: var(--foreground);
+}
+
+.lists-list-menu-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.lists-list-menu {
+  flex-basis: 100%;
+  display: none;
+  grid-template-columns: 1fr;
+  gap: 2px;
+  margin: 0 0.25rem 0.25rem;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+}
+
+.lists-list-menu[data-list-menu-open] {
+  display: grid;
+}
+
+.lists-list-action-form {
+  display: flex;
+  margin: 0;
+  padding: 0;
+}
+
+.lists-list-action {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  border: none;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.lists-list-action:hover:not(:disabled) {
+  background: var(--surface-muted);
+  color: var(--foreground);
+}
+
+.lists-list-action:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.lists-list-action-danger {
+  color: var(--danger);
+}
+
+.lists-list-action-danger:hover:not(:disabled) {
+  background: var(--danger-surface);
+  color: var(--danger);
+}
+
+.lists-list-action-icon {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lists-list-action-label {
+  display: inline;
+}
+
+@media (hover: hover) and (min-width: 901px) {
+  .lists-sidebar-row:has([data-list-menu-button]:hover, [data-list-menu]:hover)
+    [data-list-menu],
+  .lists-sidebar-row:has(:focus-visible) [data-list-menu],
+  .lists-sidebar-row:has([data-list-menu-open]) [data-list-menu] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .lists-sidebar-row:has([data-list-menu-button]:hover, [data-list-menu]:hover)
+    [data-list-count],
+  .lists-sidebar-row:has(:focus-visible) [data-list-count],
+  .lists-sidebar-row:has([data-list-menu-open]) [data-list-count] {
+    opacity: 0;
+  }
+
+  .lists-list-menu {
+    position: absolute;
+    top: 50%;
+    right: 44px;
+    z-index: 2;
+    display: inline-flex !important;
+    flex-basis: auto;
+    grid-template-columns: none;
+    align-items: stretch;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--surface-muted);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-50%);
+  }
+
+  .lists-list-action-form {
+    display: contents;
+  }
+
+  .lists-list-action {
+    justify-content: center;
+    width: 30px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+    border: none;
+    border-right: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--surface-muted);
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .lists-list-action-form:last-child .lists-list-action {
+    border-right: none;
+  }
+
+  .lists-list-action:hover:not(:disabled) {
+    background: var(--surface);
+    color: var(--foreground);
+  }
+
+  .lists-list-action:focus-visible {
+    position: relative;
+    z-index: 1;
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  .lists-list-action-danger:hover:not(:disabled) {
+    background: var(--danger-surface);
+    color: var(--danger);
+  }
+
+  .lists-list-action-icon {
+    display: inline-flex;
+  }
+
+  .lists-list-action-label {
+    display: none;
+  }
+}
+
+/* Editor card: content-sized up to the source cap, with stacked header below
+   900px so the title keeps its full width next to the sidebar column. */
+.lists-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: min(1000px, calc(100% - 2rem));
+  max-height: 100%;
+  min-height: 0;
+  margin: 0 auto 1.5rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}
+
+.lists-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  padding: 0.5rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.lists-card-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.lists-card-header-actions {
+  flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+  .lists-card-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .lists-card-header-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0.25rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .lists-title-input {
+    font-size: 1.25rem;
+  }
+}
+
+.lists-card-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.lists-add-item-input {
+  flex: 1 1 220px;
+}
+
+@media (max-width: 640px) {
+  .lists-add-item-button {
+    width: 100%;
+  }
+
+  .lists-count-text {
+    display: none;
+  }
+}
+
+.lists-touch-only-toolbar-action {
+  display: inline-flex;
+}
+
+@media (max-width: 768px) {
+  .lists-touch-only-toolbar-action {
+    display: none;
+  }
+}
+
+.lists-more-menu-item[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 768px), (hover: none) {
+  .lists-more-trigger {
+    width: 44px;
+    height: 44px;
+  }
+
+  .lists-more-menu-item {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 768px) {
+  .lists-status-hide-done {
+    margin-left: 0;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .lists-status-tabs {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+}
+
+/* Item rows: desktop reserves a right gutter for the kebab-revealed action
+   cluster; touch/narrow rows drop the gutter, hide the cluster, and use the
+   kebab + inline menu instead. */
+.lists-item-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  padding-right: 12.5rem;
+}
+
+.lists-item-row:has([data-item-menu-button]:hover, [data-item-actions]:hover)
+  [data-item-actions],
+.lists-item-row:focus-visible [data-item-actions],
+.lists-item-row:has(:focus-visible) [data-item-actions],
+.lists-item-row[data-item-actions-open] [data-item-actions],
+.lists-item-row[data-tooltip-open] [data-item-actions] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.lists-item-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.lists-item-row[data-grabbed] {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+.lists-item-row-nested {
+  align-items: flex-start;
+}
+
+@media (hover: none), (max-width: 900px) {
+  .lists-item-row {
+    padding-right: 0.75rem;
+    row-gap: 0.5rem;
+  }
+
+  .lists-item-row-nested {
+    gap: 0.5rem;
+  }
+
+  .lists-item-row-nested .lists-item-menu-button {
+    align-self: flex-start;
+  }
+}
+
+@media (hover: hover) and (min-width: 901px) {
+  .lists-item-row-nested {
+    padding-right: 3.5rem;
+  }
+
+  .lists-item-row-nested .lists-item-menu-button {
+    top: 0.5rem;
+    transform: none;
+  }
+
+  .lists-item-row-nested .lists-item-actions {
+    top: 0.5rem;
+    transform: none;
+  }
+}
+
+.lists-item-grip {
+  flex-shrink: 0;
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: grab;
+  user-select: none;
+}
+
+.lists-item-grip:hover {
+  color: var(--foreground);
+}
+
+@media (hover: none) {
+  .lists-item-grip {
+    display: none;
+  }
+}
+
+.lists-item-main > span:first-child {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.lists-select-checkbox {
+  width: 15px;
+  height: 15px;
+}
+
+.lists-done-checkbox {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--success);
+}
+
+@media (hover: none) {
+  .lists-select-checkbox {
+    width: 24px;
+    height: 24px;
+  }
+
+  .lists-done-checkbox {
+    width: 30px;
+    height: 30px;
+  }
+
+  .lists-nested-done-checkbox {
+    width: 24px;
+    height: 24px;
+  }
+
+  .lists-nested-item-menu-button {
+    width: 40px;
+    height: 40px;
+  }
+
+  .lists-nested-list-marker {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+.lists-item-menu-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lists-item-menu-button:hover,
+.lists-item-menu-button[aria-expanded="true"] {
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+@media (hover: hover) and (min-width: 901px) {
+  .lists-item-menu-button {
+    position: absolute;
+    top: 50%;
+    right: 0.5rem;
+    z-index: 2;
+    transform: translateY(-50%);
+  }
+}
+
+@media (hover: none) {
+  .lists-item-menu-button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.lists-item-actions {
+  position: absolute;
+  top: 50%;
+  right: 0.75rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: stretch;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+@media (hover: none), (max-width: 900px) {
+  .lists-item-actions {
+    display: none;
+  }
+}
+
+@media (hover: hover) and (min-width: 901px) {
+  .lists-item-actions {
+    right: calc(36px + 8px);
+  }
+}
+
+.lists-item-actions.is-editing {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none), (max-width: 900px) {
+  .lists-item-actions.is-editing {
+    position: static;
+    display: inline-flex;
+    justify-content: flex-end;
+    width: 100%;
+    margin-top: 0.5rem;
+    transform: none;
+  }
+}
+
+.lists-row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-right: none;
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lists-row-action:hover:not([aria-disabled="true"]) {
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+.lists-row-action[aria-disabled="true"],
+.lists-row-action[data-disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.lists-row-action-first {
+  border-radius: 0.5rem 0 0 0.5rem;
+}
+
+.lists-row-action-last {
+  border-right: 1px solid var(--border);
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.lists-row-action-danger {
+  color: var(--danger);
+}
+
+.lists-row-action-danger:hover:not([aria-disabled="true"]) {
+  background: var(--danger-surface);
+  color: var(--danger);
+}
+
+@media (hover: none) {
+  .lists-row-action {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.lists-item-menu {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}
+
+@media (hover: hover) and (min-width: 901px) {
+  .lists-item-menu {
+    display: none;
+  }
+}
+
+.lists-item-menu-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.lists-item-menu-action:hover:not([aria-disabled="true"]) {
+  background: var(--surface-muted);
+}
+
+.lists-item-menu-action[aria-disabled="true"],
+.lists-item-menu-action[data-disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.lists-item-menu-action-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.lists-item-menu-action-danger:hover:not([aria-disabled="true"]) {
+  background: var(--danger-surface);
+}
+
+/* Nested snapshot rows use a kebab inline menu at every width. */
+.lists-nested-item-menu-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-self: flex-start;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lists-nested-item-menu-button:hover,
+.lists-nested-item-menu-button[aria-expanded="true"] {
+  background: var(--surface-muted);
+  color: var(--foreground);
+}
+
+.lists-nested-item-menu {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+  margin-top: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+.lists-nested-item-menu-action {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  border: none;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lists-nested-item-menu-action:hover:not([aria-disabled="true"]) {
+  background: var(--surface-muted);
+  color: var(--foreground);
+}
+
+.lists-nested-item-menu-action[aria-disabled="true"],
+.lists-nested-item-menu-action[data-disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.lists-nested-item-menu-action-danger {
+  color: var(--danger);
+}
+
+.lists-nested-item-menu-action-danger:hover:not([aria-disabled="true"]) {
+  background: var(--danger-surface);
+  color: var(--danger);
+}

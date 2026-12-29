@@ -2680,3 +2680,129 @@ describe("ListsStore view-only controls", () => {
     expect(store.getSnapshot().view.query).toBe("");
   });
 });
+
+describe("ListsStore row menu state and visible stepping", () => {
+  it("tracks one open item menu and clears it on edit, view changes and list load", async () => {
+    const first = makeState({
+      id: 1,
+      items: [makeItem({ id: "a" }), makeItem({ id: "b" })],
+    });
+    const second = makeState({ id: 2, items: [makeItem({ id: "x" })] });
+    const harness = createHarness([first, second]);
+    const { store } = createStore(initialFor(first, [first, second]), {
+      api: harness.api,
+    });
+    expect(store.getSnapshot().openItemMenuId).toBeNull();
+
+    store.toggleItemMenu("a");
+    expect(store.getSnapshot().openItemMenuId).toBe("a");
+    store.toggleItemMenu("b");
+    expect(store.getSnapshot().openItemMenuId).toBe("b");
+    store.toggleItemMenu("b");
+    expect(store.getSnapshot().openItemMenuId).toBeNull();
+
+    store.toggleItemMenu("a");
+    store.closeItemMenu();
+    expect(store.getSnapshot().openItemMenuId).toBeNull();
+
+    store.toggleItemMenu("a");
+    store.startEdit("a");
+    expect(store.getSnapshot().openItemMenuId).toBeNull();
+    store.cancelEdit();
+
+    store.toggleItemMenu("a");
+    store.setViewQuery("alp");
+    expect(store.getSnapshot().openItemMenuId).toBeNull();
+    store.clearViewFilters();
+
+    store.toggleItemMenu("a");
+    await store.selectList(2);
+    expect(store.getSnapshot().openItemMenuId).toBeNull();
+  });
+
+  it("steps through the visible rows while hide-done is active and keeps hidden slots", () => {
+    const host = makeState({
+      id: 1,
+      items: [
+        makeItem({ id: "x", done: true }),
+        makeItem({ id: "a" }),
+        makeItem({ id: "b" }),
+        makeItem({ id: "y", done: true }),
+      ],
+    });
+    const harness = createHarness([host]);
+    const { store } = createStore(initialFor(host), { api: harness.api });
+    store.setHideDone(true);
+    expect(store.moveItemVisible("b", 1)).toBe(false);
+    expect(store.moveItemVisible("a", -1)).toBe(false);
+    expect(store.moveItemVisible("b", -1)).toBe(true);
+    expect(store.getSnapshot().items.map((item) => item.id)).toEqual([
+      "x",
+      "b",
+      "a",
+      "y",
+    ]);
+    expect(store.getSnapshot().items.find((item) => item.id === "x")!.done).toBe(true);
+    expect(store.moveItemVisible("b", -1)).toBe(false);
+    expect(store.moveItemVisible("b", 1)).toBe(true);
+    expect(store.getSnapshot().items.map((item) => item.id)).toEqual([
+      "x",
+      "a",
+      "b",
+      "y",
+    ]);
+  });
+
+  it("locks visible stepping for text/status filters and view-only orders", () => {
+    const host = makeState({
+      id: 1,
+      items: [makeItem({ id: "a" }), makeItem({ id: "b" }), makeItem({ id: "c" })],
+    });
+    const harness = createHarness([host]);
+    const { store } = createStore(initialFor(host), { api: harness.api });
+    store.setViewQuery("a");
+    expect(store.moveItemVisible("b", -1)).toBe(false);
+    store.clearViewFilters();
+    store.setStatusFilter("open");
+    expect(store.moveItemVisible("b", -1)).toBe(false);
+    store.setStatusFilter("all");
+    store.setSortMode("az");
+    expect(store.moveItemVisible("b", -1)).toBe(false);
+    store.setSortMode("manual");
+    store.toggleReverse();
+    expect(store.moveItemVisible("b", -1)).toBe(false);
+    store.toggleReverse();
+    store.reshuffle();
+    expect(store.moveItemVisible("b", -1)).toBe(false);
+  });
+
+  it("routes a single-item move picker selection through the per-item endpoint", async () => {
+    const host = makeState({
+      id: 1,
+      title: "Host",
+      items: [makeItem({ id: "a", label: "Alpha" }), makeItem({ id: "b", label: "Beta" })],
+    });
+    const other = makeState({ id: 2, title: "Ziel", items: [makeItem({ id: "x" })] });
+    const harness = createHarness([host, other]);
+    const { store } = createStore(initialFor(host, [host, other]), {
+      api: harness.api,
+    });
+    store.openTargetPicker("move", ["a"]);
+    for (let i = 0; i < 5 && store.getSnapshot().pickerLoading; i++) {
+      await flushAsync();
+    }
+    expect(store.getSnapshot().picker?.purpose).toBe("move");
+    expect(store.getSnapshot().pickerResults.map((target) => target.id)).toEqual([2]);
+    store.selectTarget(store.getSnapshot().pickerResults[0]!);
+    for (let i = 0; i < 6 && harness.mocks.moveItem.mock.calls.length === 0; i++) {
+      await flushAsync();
+    }
+    for (let i = 0; i < 4; i++) await flushAsync();
+    expect(harness.mocks.moveItem).toHaveBeenCalledWith(1, 2, "a", NOW);
+    expect(harness.mocks.moveItems).not.toHaveBeenCalled();
+    const snapshot = store.getSnapshot();
+    expect(snapshot.items.map((item) => item.id)).toEqual(["b"]);
+    expect(snapshot.transferNotice).toContain("Element nach „Ziel“ verschoben");
+    expect(snapshot.picker).toBeNull();
+  });
+});

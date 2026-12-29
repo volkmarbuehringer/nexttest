@@ -181,6 +181,7 @@ export interface ListsSnapshot {
   draggedListId: number | null;
   grabbedId: string | null;
   focusedItemId: string | null;
+  openItemMenuId: string | null;
   helpOpen: boolean;
   undoItem: ListsItemUndo | null;
   pendingUndo: PendingListUndo | null;
@@ -405,6 +406,7 @@ export class ListsStore {
       draggedListId: null,
       grabbedId: null,
       focusedItemId: null,
+      openItemMenuId: null,
       helpOpen: false,
       undoItem: null,
       pendingUndo: initial.pendingUndo,
@@ -685,6 +687,7 @@ export class ListsStore {
       draggedListId: null,
       grabbedId: null,
       focusedItemId: null,
+      openItemMenuId: null,
       helpOpen: false,
       undoItem: null,
       draftRestored: false,
@@ -743,6 +746,7 @@ export class ListsStore {
       draggedListId: null,
       grabbedId: null,
       focusedItemId: null,
+      openItemMenuId: null,
       helpOpen: false,
       undoItem: null,
       draftRestored: false,
@@ -832,6 +836,7 @@ export class ListsStore {
       {
         items,
         selectedItemIds,
+        openItemMenuId: null,
         ...(wasEditing ? { editDraft: null } : {}),
         ...(clearsNestedEdit
           ? { editingNestedId: null, nestedEditText: "" }
@@ -860,6 +865,7 @@ export class ListsStore {
     this.update({
       editingNestedId: null,
       nestedEditText: "",
+      openItemMenuId: null,
       editDraft: {
         id,
         label: item.label,
@@ -925,14 +931,14 @@ export class ListsStore {
         : entry,
     );
     this.applyEditorChange(
-      { items, editDraft: null },
+      { items, editDraft: null, openItemMenuId: null },
       { fast: true, announce: "Element gespeichert" },
     );
   }
 
   cancelEdit(): void {
     if (this.state.editDraft === null) return;
-    this.update({ editDraft: null });
+    this.update({ editDraft: null, openItemMenuId: null });
   }
 
   // ── bulk selection and actions ───────────────────────────────────────────
@@ -987,7 +993,7 @@ export class ListsStore {
     ) {
       return;
     }
-    this.update({ view: next });
+    this.update({ view: next, openItemMenuId: null });
   }
 
   setViewQuery(query: string): void {
@@ -1198,6 +1204,60 @@ export class ListsStore {
     if (next === this.state.items) return false;
     this.applyEditorChange({ items: next }, { fast: options.fast !== false });
     return true;
+  }
+
+  private visibleReorderLocked(): boolean {
+    const view = this.state.view;
+    return (
+      view.query.trim() !== "" ||
+      view.status !== "all" ||
+      view.sort !== "manual" ||
+      view.reverse ||
+      view.shuffleOrder !== null
+    );
+  }
+
+  /**
+   * Move a row one step within the visible order by swapping it with its
+   * nearest visible neighbour. With "Erledigte ausblenden" active, hidden
+   * rows keep their slots; view filters and view-only orders still lock it.
+   */
+  moveItemVisible(id: string, direction: -1 | 1): boolean {
+    if (this.visibleReorderLocked()) return false;
+    const items = this.state.items;
+    const index = items.findIndex((item) => item.id === id);
+    if (index === -1) return false;
+    const visible = this.visibleItemsForView();
+    const position = visible.findIndex((item) => item.id === id);
+    if (position === -1) return false;
+    const neighbour = visible[position + direction];
+    if (!neighbour) return false;
+    const target = items.findIndex((item) => item.id === neighbour.id);
+    if (target === -1 || target === index) return false;
+    const next = items.slice();
+    [next[index], next[target]] = [next[target]!, next[index]!];
+    this.applyEditorChange(
+      { items: next },
+      {
+        fast: true,
+        announce:
+          direction < 0 ? "Element nach oben verschoben" : "Element nach unten verschoben",
+      },
+    );
+    return true;
+  }
+
+  toggleItemMenu(id: string): void {
+    if (this.state.openItemMenuId === id) {
+      this.update({ openItemMenuId: null });
+      return;
+    }
+    this.update({ openItemMenuId: id });
+  }
+
+  closeItemMenu(): void {
+    if (this.state.openItemMenuId === null) return;
+    this.update({ openItemMenuId: null });
   }
 
   startItemDrag(itemId: string): void {
@@ -1421,6 +1481,7 @@ export class ListsStore {
     this.applyEditorChange(
       {
         items: next,
+        openItemMenuId: null,
         ...(clearsEdit ? { editingNestedId: null, nestedEditText: "" } : {}),
       },
       {
@@ -1435,7 +1496,7 @@ export class ListsStore {
     const next = moveNestedItemIn(this.state.items, id, direction, this.now());
     if (next === this.state.items) return;
     this.applyEditorChange(
-      { items: next },
+      { items: next, openItemMenuId: null },
       {
         fast: true,
         announce:
@@ -1453,6 +1514,7 @@ export class ListsStore {
       editDraft: null,
       editingNestedId: id,
       nestedEditText: label,
+      openItemMenuId: null,
     });
   }
 
@@ -1476,14 +1538,14 @@ export class ListsStore {
       return;
     }
     this.applyEditorChange(
-      { items: next, editingNestedId: null, nestedEditText: "" },
+      { items: next, editingNestedId: null, nestedEditText: "", openItemMenuId: null },
       { fast: true, announce: "Name geändert" },
     );
   }
 
   cancelNestedEdit(): void {
     if (this.state.editingNestedId === null) return;
-    this.update({ editingNestedId: null, nestedEditText: "" });
+    this.update({ editingNestedId: null, nestedEditText: "", openItemMenuId: null });
   }
 
   addNestedItem(parentId: string, label: string): boolean {
@@ -1576,6 +1638,7 @@ export class ListsStore {
       draggedListId: null,
       grabbedId: null,
       focusedItemId: null,
+      openItemMenuId: null,
       helpOpen: false,
       undoItem: null,
       draftRestored: false,
@@ -1982,6 +2045,8 @@ export class ListsStore {
       void this.insertListToTarget(target);
     } else if (picker.purpose === "copy") {
       void this.copyItemsToTarget(target, picker.itemIds);
+    } else if (picker.itemIds.length === 1) {
+      void this.moveItemToTarget(picker.itemIds[0]!, target);
     } else {
       void this.moveItemsToTarget(target, picker.itemIds);
     }
@@ -2069,6 +2134,7 @@ export class ListsStore {
           editDraft,
           editingNestedId,
           nestedEditText,
+          openItemMenuId: null,
           sidebar,
         },
         { fast: false },
@@ -2093,6 +2159,7 @@ export class ListsStore {
         editDraft,
         editingNestedId,
         nestedEditText,
+        openItemMenuId: null,
         sidebar,
       };
       next.sidebar = syncSidebarEntryLive(sidebar, next);
@@ -2542,6 +2609,7 @@ export class ListsStore {
       draggedListId: null,
       grabbedId: null,
       focusedItemId: null,
+      openItemMenuId: null,
       helpOpen: false,
       descriptionOpen: false,
       draftRestored: false,
@@ -2647,6 +2715,7 @@ export class ListsStore {
       draggedListId: null,
       grabbedId: null,
       focusedItemId: null,
+      openItemMenuId: null,
       helpOpen: false,
       renameListId: null,
       renameValue: "",

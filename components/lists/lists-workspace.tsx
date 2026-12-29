@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ListsEditor } from "@/components/lists/lists-editor";
 import { ListsSidebar } from "@/components/lists/lists-sidebar";
+import { ListsSidebarToggle } from "@/components/lists/lists-sidebar-toggle";
 import type { ListsInitialData } from "@/lib/lists-client-types";
 import { ListsStore } from "@/lib/lists-store";
 
@@ -126,12 +127,12 @@ export function ListsWorkspace({ initial }: { initial: ListsInitialData }) {
   }, [store]);
 
   return (
-    <div
-      ref={rootRef}
-      className="grid gap-5 md:grid-cols-[clamp(220px,24vw,300px)_minmax(0,1fr)] md:items-start"
-    >
+    <div ref={rootRef} className="lists-shell">
       <ListsSidebar store={store} snapshot={snapshot} />
-      <ListsEditor store={store} snapshot={snapshot} />
+      <div className="lists-editor-column">
+        <ListsSidebarToggle />
+        <ListsEditor store={store} snapshot={snapshot} />
+      </div>
     </div>
   );
 }

@@ -27,10 +27,23 @@ export function ListsTargetPicker({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    const previous =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!dialog.open) dialog.showModal();
     searchRef.current?.focus();
     return () => {
+      const active = document.activeElement;
       if (dialog.open) dialog.close();
+      if (
+        previous &&
+        previous.isConnected &&
+        (active === null ||
+          active === document.body ||
+          active === dialog ||
+          dialog.contains(active))
+      ) {
+        previous.focus();
+      }
     };
   }, []);
 

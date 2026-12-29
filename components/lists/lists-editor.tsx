@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useRef,
   useState,
   type DragEvent as ReactDragEvent,
@@ -11,6 +12,11 @@ import { ListsConfirmDialog } from "@/components/lists/lists-confirm-dialog";
 import { ListsHelpDialog } from "@/components/lists/lists-help-dialog";
 import { ListsItemRow } from "@/components/lists/lists-item-row";
 import { ListsTargetPicker } from "@/components/lists/lists-target-picker";
+import {
+  escapeCssId,
+  focusItemTrigger,
+} from "@/components/lists/lists-row-menu";
+import { useTouchOnlyMenuItem } from "@/components/lists/lists-touch-menu";
 import { findTypeaheadTarget, nextFocusIndex } from "@/lib/lists-keyboard";
 import { isListsDirty, type ListsSnapshot, type ListsStore } from "@/lib/lists-store";
 import { UNTITLED_LIST_LABEL } from "@/lib/list-types";
@@ -74,6 +80,88 @@ export function ListsEditor({
   const listRef = useRef<HTMLDivElement>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const reverseMenuItemRef = useTouchOnlyMenuItem<HTMLButtonElement>();
+  const shuffleMenuItemRef = useTouchOnlyMenuItem<HTMLButtonElement>();
+  const helpMenuItemRef = useTouchOnlyMenuItem<HTMLButtonElement>();
+  const openItemMenuId = snapshot.openItemMenuId;
+
+  // Dismiss the row action menu from anywhere outside its trigger/actions or
+  // on Escape, restoring focus to the row/kebab that owned it.
+  useEffect(() => {
+    if (openItemMenuId === null) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (
+        target.closest("[data-item-menu]") ||
+        target.closest("[data-nested-item-menu]") ||
+        target.closest("[data-item-actions]") ||
+        target.closest("[data-item-menu-button]") ||
+        target.closest("[data-nested-item-menu-button]")
+      ) {
+        return;
+      }
+      store.closeItemMenu();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const id = openItemMenuId;
+      store.closeItemMenu();
+      focusItemTrigger(id);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openItemMenuId, store]);
+
+  // Once a row menu opens, move focus onto its first available action. On a
+  // pointer desktop layout the floating action cluster is the visible target;
+  // on narrow/touch layouts the inline menu below the row takes focus.
+  useEffect(() => {
+    if (openItemMenuId === null) return;
+    const escaped = escapeCssId(openItemMenuId);
+    const row = document.querySelector<HTMLElement>(`[data-item-id="${escaped}"]`);
+    const menu = document.querySelector<HTMLElement>(
+      `[data-item-menu="${escaped}"], [data-nested-item-menu="${escaped}"]`,
+    );
+    const nestedRow = document.querySelector<HTMLElement>(
+      `[data-nested-item="${escaped}"], [data-nested-list-item="${escaped}"]`,
+    );
+    const desktopOverlay = window.matchMedia(
+      "(hover: hover) and (min-width: 901px)",
+    ).matches;
+    if (desktopOverlay && row) {
+      const firstAction = row.querySelector<HTMLButtonElement>(
+        '[data-item-actions] button:not([aria-disabled="true"]):not(:disabled)',
+      );
+      if (firstAction) {
+        firstAction.focus();
+        return;
+      }
+    }
+    const container = menu ?? nestedRow ?? row;
+    container
+      ?.querySelector<HTMLButtonElement>(
+        'button:not([aria-disabled="true"]):not(:disabled)',
+      )
+      ?.focus();
+  }, [openItemMenuId]);
+
+  // Close the "Weitere Aktionen" details menu on outside pointerdown.
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const details = moreRef.current;
+      if (!details?.open) return;
+      if (event.target instanceof Node && details.contains(event.target)) return;
+      details.open = false;
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, []);
+
   if (snapshot.loadingList) {
     return (
       <section
@@ -130,13 +218,14 @@ export function ListsEditor({
   const closeMore = () => {
     if (moreRef.current) moreRef.current.open = false;
   };
-  const reorderLocked =
+  const viewFilterLocked =
     view.query.trim() !== "" ||
     view.status !== "all" ||
-    view.hideDone ||
     view.sort !== "manual" ||
     view.reverse ||
     view.shuffleOrder !== null;
+  const reorderLocked = viewFilterLocked || view.hideDone;
+  const rowMovable = !viewFilterLocked;
   const activeItemId =
     snapshot.focusedItemId !== null &&
     visibleItems.some((item) => item.id === snapshot.focusedItemId)
@@ -359,10 +448,10 @@ export function ListsEditor({
       data-lists-active-id={
         snapshot.activeListId === null ? undefined : String(snapshot.activeListId)
       }
-      className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6"
+      className="lists-card"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
-        <div className="w-full min-w-0 sm:flex-1">
+      <div className="lists-card-header">
+        <div className="lists-card-title-wrap">
           <span
             data-list-context=""
             className="text-xs font-semibold uppercase tracking-[0.18em] text-muted"
@@ -385,11 +474,11 @@ export function ListsEditor({
                   : "Titel der Liste…"
               }
               maxLength={200}
-              className="w-full rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-2xl font-semibold tracking-tight outline-none transition-colors hover:border-border focus:border-accent sm:text-3xl"
+              className="lists-title-input w-full rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-2xl font-semibold tracking-tight outline-none transition-colors hover:border-border focus:border-accent sm:text-3xl"
             />
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+        <div className="lists-card-header-actions flex flex-wrap items-center gap-2 sm:justify-end">
           {snapshot.activeListId === null ? (
             <button
               type="button"
@@ -454,14 +543,14 @@ export function ListsEditor({
             aria-expanded={snapshot.helpOpen}
             aria-controls="lists-help-dialog"
             title="Tastatur- und Maus-Hilfe"
-            className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-sm font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="lists-touch-only-toolbar-action inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-sm font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
           >
             ?
           </button>
         </div>
       </div>
 
-      <div className="mt-4">
+      <div className="lists-card-body">
         <div aria-live="polite" className="sr-only">
           <span key={snapshot.announcementSeq}>{snapshot.announcement}</span>
         </div>
@@ -671,7 +760,7 @@ export function ListsEditor({
           )}
         </div>
 
-        <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="lists-add-item-row mb-4 flex flex-wrap items-center gap-2">
           <textarea
             rows={1}
             wrap="soft"
@@ -686,12 +775,12 @@ export function ListsEditor({
             }}
             placeholder="Neues Element eingeben…"
             aria-label="Neues Element"
-            className="min-h-10 min-w-0 flex-[1_1_220px] resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-accent"
+            className="lists-add-item-input min-h-10 min-w-0 flex-[1_1_220px] resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-accent"
           />
           <button
             type="button"
             onClick={() => store.addItem()}
-            className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
+            className="lists-add-item-button inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
           >
             + Element hinzufügen
           </button>
@@ -707,7 +796,7 @@ export function ListsEditor({
                 ? "Liste zuerst speichern, um eine andere Liste einzufügen"
                 : "Eine andere Liste als Kopie in diese Liste einfügen"
             }
-            className={`${SECONDARY_BUTTON} shrink-0`}
+            className={`${SECONDARY_BUTTON} lists-add-item-button shrink-0`}
           >
             ⧉ Liste einfügen
           </button>
@@ -733,17 +822,26 @@ export function ListsEditor({
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-muted tabular-nums">
+              <span className="lists-count-text text-xs text-muted tabular-nums">
                 {totalCount > 0
                   ? `${doneCount} von ${totalCount} erledigt`
                   : "0 Einträge"}
               </span>
-              <details ref={moreRef} className="relative">
+              <details
+                ref={moreRef}
+                className="relative"
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape" || !moreRef.current?.open) return;
+                  event.preventDefault();
+                  closeMore();
+                  moreRef.current.querySelector("summary")?.focus();
+                }}
+              >
                 <summary
                   data-lists-more-trigger=""
                   aria-label="Weitere Aktionen"
                   title="Weitere Aktionen"
-                  className="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg text-base text-muted transition-colors hover:bg-surface-muted hover:text-foreground [&::-webkit-details-marker]:hidden"
+                  className="lists-more-trigger flex size-9 cursor-pointer list-none items-center justify-center rounded-lg text-base text-muted transition-colors hover:bg-surface-muted hover:text-foreground [&::-webkit-details-marker]:hidden"
                 >
                   <span aria-hidden="true">⋯</span>
                 </summary>
@@ -754,14 +852,44 @@ export function ListsEditor({
                   className="absolute right-0 top-full z-30 mt-1 flex w-56 flex-col gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-lg"
                 >
                   <button
+                    ref={reverseMenuItemRef}
+                    type="button"
+                    data-reverse-menu-action=""
+                    onClick={() => {
+                      closeMore();
+                      store.toggleReverse();
+                    }}
+                    title="Ansicht umkehren (nicht gespeichert)"
+                    className={`${MENU_ITEM} lists-more-menu-item text-foreground`}
+                  >
+                    ↺ Ansicht umkehren
+                  </button>
+                  <button
+                    ref={shuffleMenuItemRef}
+                    type="button"
+                    data-shuffle-menu-action=""
+                    onClick={() => {
+                      closeMore();
+                      store.reshuffle();
+                    }}
+                    title="Ansicht mischen (nicht gespeichert)"
+                    className={`${MENU_ITEM} lists-more-menu-item text-foreground`}
+                  >
+                    ⇄ Ansicht mischen
+                  </button>
+                  <button
+                    ref={helpMenuItemRef}
                     type="button"
                     data-help-menu-item=""
                     onClick={() => {
+                      const trigger =
+                        moreRef.current?.querySelector<HTMLElement>("summary") ?? null;
                       closeMore();
+                      trigger?.focus();
                       store.openHelp();
                     }}
                     title="Tastatur- und Maus-Hilfe"
-                    className={`${MENU_ITEM} text-foreground`}
+                    className={`${MENU_ITEM} lists-more-menu-item text-foreground`}
                   >
                     ? Tastatur-Hilfe
                   </button>
@@ -774,7 +902,7 @@ export function ListsEditor({
                       store.clearDone();
                     }}
                     title="Alle erledigten Elemente aus der Liste entfernen"
-                    className={`${MENU_ITEM} text-foreground`}
+                    className={`${MENU_ITEM} lists-more-menu-item text-foreground`}
                   >
                     ✔ Nur Erledigte löschen
                   </button>
@@ -787,7 +915,7 @@ export function ListsEditor({
                       store.deleteSelected();
                     }}
                     title="Ausgewählte Elemente aus der Liste entfernen (auch verborgene)"
-                    className={`${MENU_ITEM} text-danger hover:bg-danger-surface`}
+                    className={`${MENU_ITEM} lists-more-menu-item text-danger hover:bg-danger-surface`}
                   >
                     {selectedCount > 0
                       ? `✕ Auswahl löschen (${selectedCount})`
@@ -802,7 +930,7 @@ export function ListsEditor({
                       store.requestClearAll();
                     }}
                     title="Alle Elemente dieser Liste löschen"
-                    className={`${MENU_ITEM} text-danger hover:bg-danger-surface`}
+                    className={`${MENU_ITEM} lists-more-menu-item text-danger hover:bg-danger-surface`}
                   >
                     ✕ Alle löschen
                   </button>
@@ -912,7 +1040,7 @@ export function ListsEditor({
           ) : null}
           {totalCount > 0 ? (
             <>
-              <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+              <div className="lists-filter-row flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
                 <input
                   id="lists-inner-filter"
                   type="search"
@@ -944,13 +1072,24 @@ export function ListsEditor({
                     </option>
                   ))}
                 </select>
+                {viewFilterLocked ? (
+                  <span
+                    data-view-only-hint=""
+                    title="Nur Ansicht – die gespeicherte Reihenfolge bleibt unverändert"
+                    className="inline-flex items-center rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-muted"
+                  >
+                    Ansicht
+                  </span>
+                ) : null}
                 <button
                   type="button"
                   data-reverse-view=""
+                  data-reverse-toggle=""
+                  aria-label="Ansicht umkehren"
                   aria-pressed={view.reverse}
                   onClick={() => store.toggleReverse()}
                   title="Ansicht umkehren (nicht gespeichert)"
-                  className={`min-h-9 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+                  className={`lists-touch-only-toolbar-action min-h-9 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
                     view.reverse
                       ? "border-accent bg-accent text-accent-foreground"
                       : "border-border bg-background text-muted hover:bg-surface-muted"
@@ -961,46 +1100,51 @@ export function ListsEditor({
                 <button
                   type="button"
                   data-shuffle-view=""
+                  aria-label="Ansicht mischen"
                   disabled={totalCount < 2}
                   onClick={() => store.reshuffle()}
                   title="Ansicht mischen (nicht gespeichert)"
-                  className="min-h-9 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  className="lists-touch-only-toolbar-action min-h-9 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   ⇄ Mischen
                 </button>
               </div>
               <div
                 data-status-bar=""
-                className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2"
+                className="lists-status-bar flex flex-wrap items-center gap-2 border-b border-border px-3 py-2"
               >
                 <div
                   role="group"
                   aria-label="Nach Status filtern"
-                  className="flex flex-wrap items-center gap-1"
+                  className="lists-status-tabs flex flex-wrap items-center gap-1"
                 >
-                  {(["all", "open", "done", "overdue"] as const).map((status) => (
-                    <button
-                      key={status}
-                      type="button"
-                      data-status-filter={status}
-                      data-status-count={String(statusCounts[status])}
-                      aria-pressed={view.status === status}
-                      onClick={() => store.setStatusFilter(status)}
-                      className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors ${
-                        view.status === status
-                          ? "border-accent bg-accent text-accent-foreground"
-                          : "border-border bg-background text-muted hover:bg-surface-muted"
-                      }`}
-                    >
-                      {statusFilterLabel(status)}
-                      <span className="tabular-nums opacity-80">
-                        {statusCounts[status]}
-                      </span>
-                    </button>
-                  ))}
+                  {(["all", "open", "done", "overdue"] as const).map((status) => {
+                    const count =
+                      status === "all" && view.hideDone && view.status !== "done"
+                        ? statusCounts.open
+                        : statusCounts[status];
+                    return (
+                      <button
+                        key={status}
+                        type="button"
+                        data-status-filter={status}
+                        data-status-count={String(count)}
+                        aria-pressed={view.status === status}
+                        onClick={() => store.setStatusFilter(status)}
+                        className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors ${
+                          view.status === status
+                            ? "border-accent bg-accent text-accent-foreground"
+                            : "border-border bg-background text-muted hover:bg-surface-muted"
+                        }`}
+                      >
+                        {statusFilterLabel(status)}
+                        <span className="tabular-nums opacity-80">{count}</span>
+                      </button>
+                    );
+                  })}
                 </div>
                 <label
-                  className="ml-auto flex items-center gap-1.5 text-xs text-muted"
+                  className="lists-status-hide-done ml-auto flex items-center gap-1.5 text-xs text-muted"
                   title={
                     view.status === "done"
                       ? "Im Tab „Erledigt“ nicht verfügbar"
@@ -1056,7 +1200,7 @@ export function ListsEditor({
                 setDropIndex(null);
               }}
             >
-              {visibleItems.map((item) => {
+              {visibleItems.map((item, visibleIndex) => {
                 const realIndex = snapshot.items.findIndex(
                   (entry) => entry.id === item.id,
                 );
@@ -1093,6 +1237,12 @@ export function ListsEditor({
                     grabbed={snapshot.grabbedId === item.id}
                     dragging={dragging}
                     dropIndicator={dropIndicator}
+                    openItemMenuId={openItemMenuId}
+                    rowMovable={rowMovable}
+                    canMoveUp={rowMovable && visibleIndex > 0}
+                    canMoveDown={
+                      rowMovable && visibleIndex < visibleItems.length - 1
+                    }
                   />
                 );
               })}
