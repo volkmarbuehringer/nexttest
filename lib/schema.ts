@@ -57,6 +57,30 @@ const CREATE_CLIENTS_SQL = `
   )
 `;
 
+// Mirrors remix3test's lists table: user data lives in JSONB `list`, owners are
+// optional, and deleted_at is a soft-delete tombstone hidden from all reads.
+const CREATE_LISTS_SQL = `
+  CREATE TABLE IF NOT EXISTS lists (
+    id SERIAL PRIMARY KEY,
+    list JSONB NOT NULL DEFAULT '[]',
+    title TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    deleted_at BIGINT
+  )
+`;
+
+const CREATE_LISTS_INDEXES_SQL = [
+  "CREATE INDEX IF NOT EXISTS idx_lists_desc ON lists USING GIN (description gin_trgm_ops)",
+  "CREATE INDEX IF NOT EXISTS idx_lists_title ON lists USING GIN (title gin_trgm_ops)",
+  "CREATE INDEX IF NOT EXISTS lists_user_id_idx ON lists (user_id)",
+  "CREATE INDEX IF NOT EXISTS lists_created_at_id_idx ON lists (created_at DESC, id DESC)",
+  "CREATE INDEX IF NOT EXISTS lists_user_created_at_id_idx ON lists (user_id, created_at DESC, id DESC)",
+  "CREATE INDEX IF NOT EXISTS lists_updated_at_id_idx ON lists (updated_at DESC, id DESC)",
+];
+
 const ENABLE_PG_TRGM_SQL = "CREATE EXTENSION IF NOT EXISTS pg_trgm";
 
 const CREATE_CLIENTS_INDEXES_SQL = [
@@ -162,8 +186,12 @@ async function migrateSchema(): Promise<void> {
     await client.query(CREATE_SESSIONS_USER_INDEX_SQL);
     await client.query(CREATE_TODOS_SQL);
     await client.query(CREATE_CLIENTS_SQL);
+    await client.query(CREATE_LISTS_SQL);
     await client.query(ENABLE_PG_TRGM_SQL);
     for (const indexSql of CREATE_CLIENTS_INDEXES_SQL) {
+      await client.query(indexSql);
+    }
+    for (const indexSql of CREATE_LISTS_INDEXES_SQL) {
       await client.query(indexSql);
     }
 

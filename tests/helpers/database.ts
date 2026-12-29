@@ -38,6 +38,18 @@ export async function resetClientsTable(): Promise<void> {
   await getPool().query("TRUNCATE TABLE clients RESTART IDENTITY");
 }
 
+/** Resets the lists table between tests while keeping the seeded accounts. */
+export async function resetListsTable(): Promise<void> {
+  const testUrl = process.env.DATABASE_URL;
+  if (!testUrl) {
+    throw new Error("Test DATABASE_URL is not configured.");
+  }
+  assertSafeTestDatabaseName(getTestDatabaseName(testUrl));
+
+  await ensureSchema();
+  await getPool().query("TRUNCATE TABLE lists RESTART IDENTITY");
+}
+
 export async function getSeededUser(role: UserRole): Promise<AuthUser> {
   await ensureSchema();
   const result = await getPool().query<SeededUserRow>(

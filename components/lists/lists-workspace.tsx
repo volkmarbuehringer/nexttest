@@ -1,0 +1,95 @@
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ListsEditor } from "@/components/lists/lists-editor";
+import { ListsSidebar } from "@/components/lists/lists-sidebar";
+import type { ListsInitialData } from "@/lib/lists-client-types";
+import { ListsStore } from "@/lib/lists-store";
+
+function applyBrowserUrl(href: string, mode: "push" | "replace"): void {
+  if (typeof window === "undefined") return;
+  const target = new URL(href, window.location.origin);
+  const next = target.pathname + target.search;
+  const current = window.location.pathname + window.location.search;
+  if (next === current) return;
+  if (mode === "push") {
+    window.history.pushState(null, "", next);
+  } else {
+    window.history.replaceState(null, "", next);
+  }
+}
+
+export function ListsWorkspace({ initial }: { initial: ListsInitialData }) {
+  const [store] = useState(
+    () => new ListsStore(initial, { onUrlChange: applyBrowserUrl }),
+  );
+  const snapshot = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getSnapshot,
+  );
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // Browser-only hydration marker (also used by e2e smoke checks).
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    root.setAttribute("data-lists-hydrated", "true");
+    return () => {
+      root.removeAttribute("data-lists-hydrated");
+    };
+  }, []);
+
+  // A soft navigation to /lists (for example the navbar link) sends a fresh
+  // server payload; adopt it unless it is the initial payload we booted from.
+  useEffect(() => {
+    store.adoptServerState(initial);
+  }, [initial, store]);
+
+  useEffect(() => {
+    store.refreshOnlineStatus();
+    store.init();
+
+    const onOnline = () => store.handleOnline();
+    const onOffline = () => store.handleOffline();
+    const onPageHide = () => store.flushKeepalive();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") store.flushKeepalive();
+    };
+
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("beforeunload", onPageHide);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("beforeunload", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibility);
+      // Next keeps hidden routes mounted via <Activity>; save pending edits
+      // through the normal API when /lists is hidden or unmounted, so the
+      // local baseline and ETag stay in sync with what the server stored.
+      void store.flushNow();
+    };
+  }, [store]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      void store.handlePopState();
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [store]);
+
+  return (
+    <div
+      ref={rootRef}
+      className="grid gap-5 md:grid-cols-[clamp(220px,24vw,300px)_minmax(0,1fr)] md:items-start"
+    >
+      <ListsSidebar store={store} snapshot={snapshot} />
+      <ListsEditor store={store} snapshot={snapshot} />
+    </div>
+  );
+}

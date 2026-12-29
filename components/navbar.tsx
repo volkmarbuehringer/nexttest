@@ -41,6 +41,9 @@ export async function Navbar() {
               <Link href="/" className={NAV_LINK_CLASS}>
                 Todos
               </Link>
+              <Link href="/lists" className={NAV_LINK_CLASS}>
+                Lists
+              </Link>
               {user.role === "admin" ? (
                 <>
                   <Link href="/clients" className={NAV_LINK_CLASS}>

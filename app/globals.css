@@ -15,6 +15,8 @@
   --accent-hover: light-dark(#4338ca, #a5b4fc);
   --accent-foreground: light-dark(#ffffff, #0b0b12);
   --success: light-dark(#15803d, #4ade80);
+  --warning: light-dark(#b45309, #fbbf24);
+  --warning-surface: light-dark(#fef3c7, #3a2710);
   --danger: light-dark(#b91c1c, #fca5a5);
   --danger-surface: light-dark(#fee2e2, #3b1518);
   --ring: light-dark(#6366f1, #a5b4fc);
@@ -39,6 +41,8 @@
   --color-accent-hover: var(--accent-hover);
   --color-accent-foreground: var(--accent-foreground);
   --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
   --color-danger: var(--danger);
   --color-danger-surface: var(--danger-surface);
   --color-ring: var(--ring);
@@ -58,6 +62,27 @@
 
   input[type="checkbox"] {
     accent-color: var(--accent);
+  }
+}
+
+/* Lists sidebar undo notice countdown (matches LISTS_SIDEBAR_UNDO_WINDOW_MS). */
+@keyframes lists-undo-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.lists-undo-progress {
+  animation: lists-undo-progress 5s linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lists-undo-progress {
+    animation: none;
+    transform: scaleX(0);
   }
 }
 

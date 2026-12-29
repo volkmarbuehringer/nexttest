@@ -22,5 +22,7 @@ export const config = {
     "/clients/:path*",
     "/clients-service",
     "/clients-service/:path*",
+    "/lists",
+    "/lists/:path*",
   ],
 };

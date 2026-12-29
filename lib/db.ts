@@ -1,5 +1,5 @@
 import "server-only";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 
 const globalForPool = globalThis as typeof globalThis & { todoPool?: Pool };
 
@@ -25,6 +25,26 @@ export function getPool(): Pool {
   }
 
   return globalForPool.todoPool;
+}
+
+/** Runs `fn` inside a transaction on one pooled client, rolling back on error. */
+export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const result = await fn(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      console.error("Transaction rollback failed:", rollbackError);
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function closePool(): Promise<void> {

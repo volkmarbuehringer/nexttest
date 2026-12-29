@@ -8,7 +8,21 @@ export function jsonError(message: string, status: number): Response {
   return Response.json({ error: message }, { status });
 }
 
+function isPrerenderInterrupt(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "digest" in error &&
+    (error as { digest?: unknown }).digest === "NEXT_PRERENDER_INTERRUPTED"
+  );
+}
+
 export function apiErrorResponse(error: unknown, logLabel: string): Response {
+  // Let Next's cacheComponents prerender bail out cleanly instead of logging a
+  // 500 and swallowing the interrupt.
+  if (isPrerenderInterrupt(error)) {
+    throw error;
+  }
   if (error instanceof ValidationError) {
     return jsonError(error.message, 400);
   }

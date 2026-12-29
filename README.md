@@ -15,6 +15,9 @@ A full-stack Todo CRUD app with password authentication, built with **Next.js 16
 - Server-rendered todo list with total / active / completed counts and filter tabs via `?filter=all|active|completed`
 - Add form (`useActionState`), checkbox toggle, inline edit (Enter saves, Escape cancels), delete, and "Clear completed" (`useTransition`)
 - REST API: `GET`/`POST /api/todos` and `GET`/`PATCH`/`DELETE /api/todos/[id]`
+- `/lists` for any signed-in user: list sidebar (search, sort/page-size, pagination, new list, inline rename, delete with undo/restore notice) and editor (title/description, item add/edit/toggle/delete, item-delete undo, autosave with save status, offline/error banners, 409 conflict reload/overwrite, session-stored new-list draft, keepalive flush). URL state (`load`, `new`, `filter`, `sort`, `offset`, `size`, `ids`, `undo`) drives deep links and browser history
+- Lists API and data layer: lazy PostgreSQL `lists` table with JSONB items, soft delete/restore, optimistic concurrency (`If-Match`/409), ownership scoping, and session-cookie JSON endpoints under `/api/lists`
+- Lists editor Phase B interactions are not ported yet: item metadata (priority/due/tags) editing, nested list snapshots/composer, bulk selection/copy/move, target picker, drag reorder/cross-list merge, keyboard grab/help, view-only filters/sorts/shuffle, and PDF export
 - Server-side validation: titles are trimmed, non-empty, at most 200 characters; invalid or missing ids are handled gracefully
 - Parameterized SQL only; todo queries live in `lib/todos.ts` (`import "server-only"`)
 - Responsive, keyboard-friendly UI with labels, focus styles, empty/loading states, and a light/dark theme toggle that persists across visits
@@ -97,9 +100,20 @@ CREATE TABLE IF NOT EXISTS clients (
   registered BIGINT NOT NULL,
   deleted_at BIGINT
 );
+
+CREATE TABLE IF NOT EXISTS lists (
+  id SERIAL PRIMARY KEY,
+  list JSONB NOT NULL DEFAULT '[]',
+  title TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL,
+  deleted_at BIGINT
+);
 ```
 
-The local `todo_app` database was populated once from `newapp.clients` (614,300 rows). Fresh databases only get the empty table and indexes.
+The local `todo_app` database was populated once from `newapp.clients` (614,300 rows). Fresh databases only get the empty table and indexes. `lists` mirrors remix3test's schema (soft-delete tombstone, optional owner); `newapp.lists` rows have not been copied into `todo_app`.
 
 Databases created before auth existed are upgraded in place: `todos.user_id` is added and any legacy rows are assigned to the admin account.
 
@@ -156,6 +170,7 @@ There is no registration, password reset, or login rate limiting in this demo ap
 | `/admin` | Admin only | Two account cards with role, join date, and per-user todo counts |
 | `/clients` | Admin only | Paginated, sortable, searchable client grid with inline create/edit, soft delete + undo, and status toggle |
 | `/clients-service` | Admin only | Same client grid and forms backed by the Go clients webservice (hard delete, no undo) |
+| `/lists` | Any signed-in user | Sidebar + editor workspace (see [Lists (`/lists`)](#lists-lists)); admins see all lists, normal users only their own |
 
 ## Tests
 
@@ -168,8 +183,17 @@ There is no registration, password reset, or login rate limiting in this demo ap
 - `tests/client-validation.test.ts` — client form validation, date rules, grid state parsing, and URL builders
 - `tests/clients.test.ts` — client data layer against real PostgreSQL: pagination, sorting, filtering, CRUD, soft delete/restore, status updates
 - `tests/clients-service.test.ts` — HTTP adapter against a local stub server: query parameters, pagination/client parsing, CRUD calls, error mapping, malformed responses, and request cancellation
+- `tests/list-validation.test.ts` — pure list payload validation, item normalization, tolerant JSONB reads, If-Match parsing, and query param parsing
+- `tests/lists-state.test.ts` — pure editor state helpers (nested items, status/view filters, bulk selection, tag editing, keyboard helpers)
+- `tests/lists.test.ts` — list data layer against real PostgreSQL: summaries/search/sort, malformed JSONB tolerance, optimistic concurrency, soft delete/restore/copy, atomic transfers, ownership scope
+- `tests/api-lists.test.ts` — `/api/lists/**` route handlers in-process: auth/origin checks, CRUD, ETag/409 conflicts, delete/restore/copy, move/merge/copy-items/insert-list, target search
+- `tests/lists-url.test.ts` — pure `/lists` URL state parsing/building, default-open rule, returnTo validation, delete/restore URL transitions
+- `tests/lists-format.test.ts` — pure German relative timestamp formatting
+- `tests/lists-api.test.ts` — client fetch adapter against a stubbed `fetch`: response parsing, If-Match/409 conflicts, error mapping, keepalive PATCH
+- `tests/lists-store.test.ts` — client workspace store with a fake API, fake timers and fake sessionStorage: autosave debounce/fast saves, single in-flight save, drift rebase, conflict reload/overwrite, drafts, create, navigation, sidebar queries, delete/undo/restore, rename, keepalive, popstate and server-state adoption
+- `tests/lists-page.test.ts` — server `/lists` loader against PostgreSQL: ownership scope, default-open, sizing/paging/filter/sort, ids selection, undo notice lookup
 
-The test database comes from `TEST_DATABASE_URL` (or `<DATABASE_URL database>_test`); its name must contain `test` or the runner refuses to use it. `tests/global-setup.ts` creates the test database through the `postgres` maintenance database if missing and drops `clients, todos, sessions, users` before each run, so schema creation and seed-account hashing are exercised from scratch. `SEED_*` variables from `.env.local` are passed into the test workers. Each test truncates `todos` and `sessions` (`RESTART IDENTITY`) while keeping the two seed users; client tests truncate `clients`.
+The test database comes from `TEST_DATABASE_URL` (or `<DATABASE_URL database>_test`); its name must contain `test` or the runner refuses to use it. `tests/global-setup.ts` creates the test database through the `postgres` maintenance database if missing and drops `lists, clients, todos, sessions, users` before each run, so schema creation and seed-account hashing are exercised from scratch. `SEED_*` variables from `.env.local` are passed into the test workers. Each test truncates `todos` and `sessions` (`RESTART IDENTITY`) while keeping the two seed users; client tests truncate `clients`; list tests truncate `lists`. The suite currently has 284 tests across 16 files.
 
 ## REST API
 
@@ -210,12 +234,73 @@ curl -s -X PATCH http://localhost:3000/api/todos/1 -H "Cookie: $COOKIE" \
 curl -s -X DELETE http://localhost:3000/api/todos/1 -H "Cookie: $COOKIE" -o /dev/null -w '%{http_code}\n'
 ```
 
+### Lists (`/lists`)
+
+`/lists` is a PPR route (`◐ /lists`) ported from remix3test's `lists-content` frame. The page shell is static; `ListsPageContent` sits inside `<Suspense>`, calls `requireUser()` (any signed-in user), parses the URL state, loads summaries/active list via `loadListsPageData` (`lib/lists-page.ts`), and renders the client `ListsWorkspace` with a serializable snapshot.
+
+- **URL state:** `load` (active list id), `new` (new-list form), `filter` (sidebar search over title/description/item labels), `sort` (`recent`/`name`/`count`), `offset`, `size` (`5`–`100` or `all`, default 15), `ids` (comma-separated summary selection, capped at 100), and `undo` (pending soft-delete notice). A bare first page default-opens the most recently updated list; `new`, a filter, paging, or `ids` opts out. The server reads the URL for deep links/initial render; the client store syncs the URL with `history.pushState`/`replaceState` and re-syncs state on `popstate`.
+- **Architecture:** `components/lists/lists-workspace.tsx` creates one `ListsStore` (`lib/lists-store.ts`, consumed with `useSyncExternalStore`) that owns sidebar + editor state, autosave, drafts, conflicts, undo notices and URL sync. `ListsSidebar` (`lists-sidebar.tsx`, memoized `ListsSidebarRow`) and `ListsEditor` (`lists-editor.tsx`, memoized `ListsItemRow`) render from the snapshot. `lib/lists-api.ts` wraps the JSON API; `lib/lists-url.ts` holds pure URL state; `lib/lists-format.ts` formats relative times.
+- **Editor behavior:** title/description and items autosave after 1500 ms (300 ms for add/toggle/delete/edit-save/blur), with one in-flight save per list and `If-Match` from the last server `updated_at`. A stale save returns 409 and shows a conflict banner with reload-from-server (discarding local edits) or overwrite. Save failures show an error banner with retry (also retried when the browser comes back online); offline is surfaced as a banner. Unsaved new lists are stored in `sessionStorage["lists:draft:new"]` and restored on a new-list form; creating a list is explicit via "+ Liste hinzufügen". Pending edits are flushed with keepalive PATCH on `pagehide`/`beforeunload`/hidden visibility, and saved through the normal API when Next hides the route via `<Activity>` (the workspace effect cleanup flushes before the route is hidden or unmounted).
+- **Sidebar:** debounced (400 ms) GET-form search with Escape clear, sort/page-size selects, pagination, new-list link, active highlight, inline rename (PATCH `If-Match`), delete with a 5-second undo/restore notice (paused while hovered/keyboard-focused) and focus restoration. Sidebar title/count/done state updates live from editor state instead of DOM queries.
+- **Progressive enhancement:** sidebar list/pagination/new/search controls are real `<a href>` and GET `<form>` elements; delete/restore forms are Server Action forms (`app/lists/actions.ts`) that redirect with `undo` while JS intercepts them and uses the JSON API. Note that under `cacheComponents` PPR the streamed dynamic content itself is revealed by Next's inline scripts, so the forms are mainly a fallback path when scripts are unavailable after HTML delivery (and are exercised via native `form.submit()` in smoke tests).
+- **Authorization:** any signed-in user may use `/lists`; normal users only see and mutate their own lists, admins see and mutate all (same scoping as the API). `proxy.ts` gates `/lists` on cookie presence; `requireUser()` validates the session.
+
+Not yet ported from remix3test (Phase B/C): item metadata editing (priority/due/tags), nested list snapshots/composer, bulk selection/copy/move, target picker, drag reorder/cross-list drag/list merge, keyboard grab/typeahead/help, view-only status/sort/reverse/shuffle controls, PDF export, and the compact mobile/touch menus.
+
+### Lists API (`/api/lists/**`)
+
+Session-cookie JSON API backing the `/lists` editor and other clients. Any signed-in user may call it; normal users only see and mutate their own lists, while admins see and mutate all lists (created/copied rows are owned by the caller). State-changing requests reject cross-site `Origin`/`Sec-Fetch-Site` headers with `403`; the Origin check compares against `request.url` and the browser-visible forwarded/`Host` value (Next may normalize `request.url` to its configured hostname). Unauthenticated requests return `401 { "error": "Authentication required." }`.
+
+| Method | Path | Body / headers | Success |
+| --- | --- | --- | --- |
+| `GET` | `/api/lists?offset=&limit=&filter=&sort=recent\|name\|count` | — | `200 { data: Summary[], hasMore, offset, total }` |
+| `GET` | `/api/lists/targets?offset=&limit=&filter=` | — | Same summary envelope (defaults to 100 rows) |
+| `POST` | `/api/lists` | `{ title?, description?, items? }` (title or description required) | `201` list state + `Location` + `ETag` |
+| `GET` | `/api/lists/:id` | — | `200` list state + `ETag` |
+| `PATCH` | `/api/lists/:id` | Partial `{ title?, description?, items? }`; optional `If-Match` or `_if_match` | `200` list state + `ETag`; stale precondition → `409` current state + `ETag` |
+| `DELETE` | `/api/lists/:id` | — | `200 { deleted: { id, title, description } }` (soft delete) |
+| `POST` | `/api/lists/:id/restore` | — | `200 { restored: true, status: "restored" \| "already_active" }` |
+| `POST` | `/api/lists/:id/copy` | — | `201` copied state + `Location` + `ETag` |
+| `POST` | `/api/lists/:id/move` | `{ targetId, itemId }` + required `If-Match` (source) | `200 { source, target }` |
+| `POST` | `/api/lists/:id/move-items` | `{ targetId, itemIds }` + required `If-Match` (source) | `200 { source, target, moved }` |
+| `POST` | `/api/lists/:id/merge` | `{ targetId }` + required `If-Match` (source) | `200` target state (source unchanged) |
+| `POST` | `/api/lists/:id/copy-items` | `{ targetId, itemIds }` + required `If-Match` (source) | `200` target state + `copied` |
+| `POST` | `/api/lists/:id/insert-list` | `{ sourceId }` + required `If-Match` (target) | `200` target state with nested snapshot |
+
+```jsonc
+// List state
+{
+  "id": 42,
+  "title": "Einkauf",
+  "description": "Wöchentlich",
+  "items": [
+    { "id": "uuid", "label": "Milch", "done": true, "priority": "high", "due": "2026-01-02", "tags": ["Haushalt"] },
+    { "id": "uuid-2", "label": "Quellliste", "kind": "list", "items": [/* copied snapshot */] }
+  ],
+  "updated_at": 1790000000000
+}
+
+// GET /api/lists summary
+{
+  "data": [
+    { "id": 42, "title": "Einkauf", "description": "Wöchentlich", "updated_at": 1790000000000, "count": 2, "doneCount": 1 }
+  ],
+  "hasMore": false,
+  "offset": 0,
+  "total": 1
+}
+```
+
+`PATCH` bumps `updated_at` monotonically; copy/merge/insert/move assign fresh UUIDs to copied items and preserve item metadata. All multi-list operations run in one transaction with deterministic row locks; malformed JSONB reads narrow to empty/partial item arrays instead of failing requests.
+
 ## Project structure
 
 ```text
-proxy.ts                       Cookie-presence redirect for /, /admin, /clients, and /clients-service
+proxy.ts                       Cookie-presence redirect for /, /admin, /clients, /clients-service, and /lists
 app/
   actions.ts                   Server Actions: login, logout, todo mutations (all revalidate)
+  lists/actions.ts             Server Actions: progressive-enhancement list delete/restore forms
+  lists/page.tsx               /lists static page shell + Suspense boundary
   clients/actions.ts           Server Actions: client create/update/delete/restore/toggle
   clients/page.tsx             Admin-only clients page shell + Suspense boundary
   clients-service/actions.ts   Server Actions: client writes through the Go webservice
@@ -224,6 +309,7 @@ app/
   admin/page.tsx               Admin-only accounts page
   api/todos/route.ts           GET, POST /api/todos (session required)
   api/todos/[id]/route.ts      GET, PATCH, DELETE /api/todos/[id] (session required)
+  api/lists/**                 Session-cookie lists JSON API (CRUD, transfers, delete/restore, targets)
   globals.css                  Tailwind import, light-dark() tokens, dark custom variant, focus styles
   layout.tsx                   Root layout, inline theme-init script, Suspense-wrapped Navbar
   page.tsx                     Static shell + Suspense boundary for the dynamic board
@@ -236,6 +322,13 @@ components/
   clients-directory.tsx        Server component: requireAdmin, searchParams, DB list + panel
   clients-grid.tsx             Server-rendered grid, search/sort/status/pagination, row actions
   clients-service-directory.tsx Server component: requireAdmin, service list + panel
+  lists/lists-workspace.tsx    Client workspace: store lifecycle, history/online/pagehide wiring
+  lists/lists-page-content.tsx Server component: requireUser + loadListsPageData
+  lists/lists-sidebar.tsx      Client sidebar: search/sort/size/pagination/rows/rename/delete
+  lists/lists-undo-notice.tsx  Client delete-undo notice with countdown and restore form
+  lists/lists-editor.tsx       Client editor: header/status/banners/description/add form/items
+  lists/lists-item-row.tsx     Memoized editor item row
+  lists/lists-skeleton.tsx     Suspense fallback
   clear-completed-button.tsx   Client button using useTransition
   filter-tabs.tsx              Accessible filter links with aria-current
   icons.tsx                    Inline SVG icons
@@ -254,8 +347,24 @@ lib/
   client-validation.ts         Pure client form/date validation and ClientValidationError
   clients.ts                   All client SQL (server-only): pagination, CRUD, soft delete/restore
   clients-service.ts           Typed HTTP adapter for the Go clients webservice (server-only)
-  db.ts                        Lazy pg Pool singleton (server-only)
-  http.ts                      JSON error and body-parsing helpers
+  db.ts                        Lazy pg Pool singleton, withTransaction helper (server-only)
+  http.ts                      JSON error and body-parsing helpers (rethrows prerender interrupts)
+  list-types.ts                Shared list/item types, constants, and state serializers
+  list-json.ts                 Tolerant JSONB reader, item normalization, nested id cloning
+  list-params.ts               List query param/filter/limit/offset parsing
+  list-validation.ts           Pure list create/patch/item/If-Match validation
+  list-row.ts                  pg row mapping and deterministic row-lock helpers (server-only)
+  list-transfers.ts            Atomic merge/copy-items/insert-list/move transactions (server-only)
+  list-http.ts                 List API auth, origin guard, If-Match and response helpers (server-only)
+  lists.ts                     List reads/writes/copy/soft-delete/restore SQL (server-only)
+  lists-api.ts                 Client fetch adapter for /api/lists (CRUD, errors, keepalive PATCH)
+  lists-client-types.ts        Shared initial payload/sidebar/save-status types
+  lists-format.ts              Pure German relative timestamp helper
+  lists-page.ts                Server /lists loader: scope, URL state, summaries, active list, undo info (server-only)
+  lists-store.ts               Client workspace store: autosave, drafts, conflicts, undo notice, URL sync
+  lists-url.ts                 Pure /lists URL state parsing/building and delete/restore URL transitions
+  lists-state.ts               Pure editor state helpers (filters, nested items, tags, undo fingerprints)
+  lists-keyboard.ts            Pure keyboard reorder/typeahead/roving-focus helpers
   password.ts                  scrypt hashing/verification
   schema.ts                    Lazy schema creation, legacy migration, one-user/one-admin seeding
   theme.ts                     Theme storage key, Theme type, pre-paint init script
