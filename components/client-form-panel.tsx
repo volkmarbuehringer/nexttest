@@ -21,14 +21,21 @@ import {
   type ClientFormField,
   type ClientFormValues,
 } from "@/lib/client-validation";
-import type { Client } from "@/lib/types";
+import type { ClientRow } from "@/lib/types";
+
+type ClientFormAction = (
+  previousState: ClientFormState,
+  formData: FormData,
+) => Promise<ClientFormState>;
 
 interface ClientFormPanelProps {
   mode: ClientFormMode;
-  row?: Client | undefined;
+  row?: ClientRow | undefined;
   gridState: ClientsGridState;
   cancelHref: string;
   defaultRegistered: string;
+  createAction?: ClientFormAction | undefined;
+  updateAction?: ClientFormAction | undefined;
 }
 
 const INPUT_CLASS =
@@ -36,7 +43,7 @@ const INPUT_CLASS =
 
 function initialValuesFor(
   mode: ClientFormMode,
-  row: Client | undefined,
+  row: ClientRow | undefined,
   defaultRegistered: string,
 ): ClientFormValues {
   if (mode === "edit" && row) {
@@ -104,6 +111,8 @@ export function ClientFormPanel({
   gridState,
   cancelHref,
   defaultRegistered,
+  createAction,
+  updateAction,
 }: ClientFormPanelProps) {
   const initialValues = initialValuesFor(mode, row, defaultRegistered);
   const initialFormState: ClientFormState = {
@@ -111,7 +120,10 @@ export function ClientFormPanel({
     fieldErrors: {},
     formError: null,
   };
-  const action = mode === "create" ? createClientAction : updateClientAction;
+  const action =
+    mode === "create"
+      ? (createAction ?? createClientAction)
+      : (updateAction ?? updateClientAction);
   const [state, formAction, pending] = useActionState(action, initialFormState);
 
   const valueFor = (field: ClientFormField): string => {

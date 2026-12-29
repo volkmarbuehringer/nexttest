@@ -10,14 +10,16 @@ import {
 } from "@/lib/client-constants";
 import {
   CLIENTS_PATH,
-  buildClientsHref,
+  buildClientsHrefForPath,
   type ClientsGridState,
   type ClientsHrefExtras,
 } from "@/lib/client-params";
-import type { Client } from "@/lib/types";
+import type { ClientRow } from "@/lib/types";
+
+type ClientFormAction = (formData: FormData) => Promise<void>;
 
 interface ClientsGridProps {
-  rows: Client[];
+  rows: ClientRow[];
   total: number;
   offset: number;
   pageSize?: number;
@@ -26,6 +28,10 @@ interface ClientsGridProps {
   editingId: number | null;
   creating: boolean;
   pendingUndo?: { id: number; name: string } | undefined;
+  basePath?: string;
+  loadError?: string | undefined;
+  deleteAction?: ClientFormAction | undefined;
+  toggleAction?: ClientFormAction | undefined;
 }
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -70,6 +76,10 @@ export function ClientsGrid({
   editingId,
   creating,
   pendingUndo,
+  basePath = CLIENTS_PATH,
+  loadError,
+  deleteAction,
+  toggleAction,
 }: ClientsGridProps) {
   const pageStart = rows.length > 0 ? offset + 1 : 0;
   const pageEnd = offset + rows.length;
@@ -85,7 +95,10 @@ export function ClientsGrid({
     overrides: Partial<ClientsGridState> = {},
     extras: ClientsHrefExtras = {},
   ): string {
-    return buildClientsHref(state, overrides, { ...panelExtras, ...extras });
+    return buildClientsHrefForPath(basePath, state, overrides, {
+      ...panelExtras,
+      ...extras,
+    });
   }
 
   const statusTabs = [
@@ -159,7 +172,7 @@ export function ClientsGrid({
     >
       <form
         method="GET"
-        action={CLIENTS_PATH}
+        action={basePath}
         className="flex flex-wrap items-center gap-2"
       >
         <div
@@ -233,6 +246,15 @@ export function ClientsGrid({
         </Link>
       </form>
 
+      {loadError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-border bg-danger-surface px-4 py-3 text-sm font-medium text-danger"
+        >
+          {loadError}
+        </div>
+      ) : null}
+
       {showPagination ? (
         <div
           data-pagination-mobile="true"
@@ -246,7 +268,11 @@ export function ClientsGrid({
       {!showTable ? (
         <div className="rounded-xl border border-dashed border-border px-6 py-10 text-center">
           <p className="font-medium">
-            {state.filter ? "No clients match this search." : "No clients found."}
+            {loadError
+              ? "No clients available from the client service."
+              : state.filter
+                ? "No clients match this search."
+                : "No clients found."}
           </p>
         </div>
       ) : (
@@ -368,6 +394,9 @@ export function ClientsGrid({
                     <ClientRowActions
                       client={{ id: row.id, name: row.name, status: row.status }}
                       gridState={state}
+                      basePath={basePath}
+                      deleteAction={deleteAction}
+                      toggleAction={toggleAction}
                     />
                   </tr>
                 );

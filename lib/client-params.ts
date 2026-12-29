@@ -1,4 +1,5 @@
 import {
+  CLIENT_PAGE_SIZE,
   CLIENT_STATUS_FILTERS,
   isClientSortColumn,
   type ClientSortColumn,
@@ -7,6 +8,7 @@ import {
 } from "@/lib/client-constants";
 
 export const CLIENTS_PATH = "/clients";
+export const CLIENTS_SERVICE_PATH = "/clients-service";
 
 export interface ClientsGridState {
   offset: number;
@@ -138,7 +140,8 @@ export interface ClientsHrefExtras {
   undo?: number;
 }
 
-export function buildClientsHref(
+export function buildClientsHrefForPath(
+  basePath: string,
   state: ClientsGridState,
   overrides: Partial<ClientsGridState> = {},
   extras: ClientsHrefExtras = {},
@@ -166,5 +169,29 @@ export function buildClientsHref(
   if (extras.undo != null && extras.undo > 0) {
     params.set("undo", String(extras.undo));
   }
-  return `${CLIENTS_PATH}?${params.toString()}`;
+  return `${basePath}?${params.toString()}`;
+}
+
+export function buildClientsHref(
+  state: ClientsGridState,
+  overrides: Partial<ClientsGridState> = {},
+  extras: ClientsHrefExtras = {},
+): string {
+  return buildClientsHrefForPath(CLIENTS_PATH, state, overrides, extras);
+}
+
+/** Converts an offset-based grid position to the webservice's 1-based page. */
+export function clientsOffsetToPage(offset: number, pageSize: number): number {
+  const safePageSize =
+    Number.isSafeInteger(pageSize) && pageSize > 0 ? pageSize : CLIENT_PAGE_SIZE;
+  const safeOffset = Number.isSafeInteger(offset) && offset > 0 ? offset : 0;
+  return Math.floor(safeOffset / safePageSize) + 1;
+}
+
+/** Converts the webservice's 1-based page back to an offset for the grid. */
+export function clientsPageToOffset(page: number, pageSize: number): number {
+  const safePageSize =
+    Number.isSafeInteger(pageSize) && pageSize > 0 ? pageSize : CLIENT_PAGE_SIZE;
+  const safePage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  return (safePage - 1) * safePageSize;
 }

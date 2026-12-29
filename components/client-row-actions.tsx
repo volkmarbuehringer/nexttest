@@ -6,10 +6,13 @@ import { deleteClientAction, toggleClientStatusAction } from "@/app/clients/acti
 import { PencilIcon, PowerIcon, TrashIcon } from "@/components/icons";
 import { isClientStatusActive } from "@/lib/client-constants";
 import {
-  buildClientsHref,
+  CLIENTS_PATH,
+  buildClientsHrefForPath,
   gridStateFormEntries,
   type ClientsGridState,
 } from "@/lib/client-params";
+
+type ClientFormAction = (formData: FormData) => Promise<void>;
 
 interface ClientRowActionsProps {
   client: {
@@ -18,12 +21,21 @@ interface ClientRowActionsProps {
     status: string;
   };
   gridState: ClientsGridState;
+  basePath?: string;
+  deleteAction?: ClientFormAction | undefined;
+  toggleAction?: ClientFormAction | undefined;
 }
 
 const ACTION_BUTTON_CLASS =
   "inline-flex size-9 items-center justify-center border-r border-border text-muted transition-colors last:border-r-0 hover:bg-surface-muted hover:text-foreground focus-visible:relative focus-visible:z-10";
 
-export function ClientRowActions({ client, gridState }: ClientRowActionsProps) {
+export function ClientRowActions({
+  client,
+  gridState,
+  basePath = CLIENTS_PATH,
+  deleteAction,
+  toggleAction,
+}: ClientRowActionsProps) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -31,9 +43,14 @@ export function ClientRowActions({ client, gridState }: ClientRowActionsProps) {
 
   const active = isClientStatusActive(client.status);
   const nextStatus = active ? "Inactive" : "Active";
-  const editHref = buildClientsHref(gridState, {}, { editing: client.id, creating: false });
+  const editHref = buildClientsHrefForPath(basePath, gridState, {}, {
+    editing: client.id,
+    creating: false,
+  });
   const stateEntries = gridStateFormEntries(gridState);
   const menuId = `client-row-actions-${client.id}`;
+  const onDelete = deleteAction ?? deleteClientAction;
+  const onToggle = toggleAction ?? toggleClientStatusAction;
 
   useEffect(() => {
     if (!open) {
@@ -123,7 +140,7 @@ export function ClientRowActions({ client, gridState }: ClientRowActionsProps) {
             <PencilIcon className="size-3.5" />
           </Link>
 
-          <form action={toggleClientStatusAction} data-toggle-form={client.id} className="inline-flex">
+          <form action={onToggle} data-toggle-form={client.id} className="inline-flex">
             {stateEntries.map((entry) => (
               <input key={entry.name} type="hidden" name={entry.name} value={entry.value} />
             ))}
@@ -141,7 +158,7 @@ export function ClientRowActions({ client, gridState }: ClientRowActionsProps) {
             </button>
           </form>
 
-          <form action={deleteClientAction} data-delete-form={client.id} className="inline-flex">
+          <form action={onDelete} data-delete-form={client.id} className="inline-flex">
             {stateEntries.map((entry) => (
               <input key={entry.name} type="hidden" name={entry.name} value={entry.value} />
             ))}

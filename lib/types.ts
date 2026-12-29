@@ -35,13 +35,16 @@ export interface UserSummary extends AuthUser {
   counts: TodoCounts;
 }
 
-export interface Client {
+export interface ClientRow {
   id: number;
   name: string;
   email: string;
   role: string;
   status: string;
   registered: number;
+}
+
+export interface Client extends ClientRow {
   deletedAt: number | null;
 }
 

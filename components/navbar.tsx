@@ -46,6 +46,9 @@ export async function Navbar() {
                   <Link href="/clients" className={NAV_LINK_CLASS}>
                     Clients
                   </Link>
+                  <Link href="/clients-service" className={NAV_LINK_CLASS}>
+                    Clients (Service)
+                  </Link>
                   <Link href="/admin" className={NAV_LINK_CLASS}>
                     Admin
                   </Link>

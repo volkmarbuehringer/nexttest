@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  CLIENTS_SERVICE_PATH,
   buildClientsHref,
+  buildClientsHrefForPath,
+  clientsOffsetToPage,
+  clientsPageToOffset,
   gridStateFormEntries,
   parseClientsGridStateFromFormData,
   parseClientsGridStateFromRecord,
@@ -269,6 +273,19 @@ describe("grid state and URL helpers", () => {
     expect(buildClientsHref(state, {}, { creating: true, undo: 7 })).toBe(
       "/clients?offset=30&sort=name&order=asc&filter=Ada&status=active&creating=true&undo=7",
     );
+    expect(buildClientsHrefForPath(CLIENTS_SERVICE_PATH, state, { offset: 0 })).toBe(
+      "/clients-service?offset=0&sort=name&order=asc&filter=Ada&status=active",
+    );
+  });
+
+  it("converts between offset pages and the webservice 1-based pages", () => {
+    expect(clientsOffsetToPage(0, 15)).toBe(1);
+    expect(clientsOffsetToPage(15, 15)).toBe(2);
+    expect(clientsOffsetToPage(31, 15)).toBe(3);
+    expect(clientsOffsetToPage(-10, 0)).toBe(1);
+    expect(clientsPageToOffset(1, 15)).toBe(0);
+    expect(clientsPageToOffset(3, 5)).toBe(10);
+    expect(clientsPageToOffset(0, 15)).toBe(0);
   });
 });
 
