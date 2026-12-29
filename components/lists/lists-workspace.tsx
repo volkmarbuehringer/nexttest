@@ -83,6 +83,48 @@ export function ListsWorkspace({ initial }: { initial: ListsInitialData }) {
     return () => window.removeEventListener("popstate", onPopState);
   }, [store]);
 
+  // Document-level shortcuts: Ctrl/Cmd+Z reverts the last destructive item
+  // action outside form fields, Escape cancels a keyboard grab, and "?" opens
+  // the keyboard help dialog.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const inField =
+        target?.closest?.(
+          "input, textarea, select, [contenteditable=''], [contenteditable='true']",
+        ) ?? null;
+      const snapshot = store.getSnapshot();
+      if (event.key === "Escape" && !inField && snapshot.grabbedId !== null) {
+        event.preventDefault();
+        store.cancelGrab();
+        return;
+      }
+      if (event.ctrlKey || event.metaKey) {
+        if (event.altKey || event.shiftKey) return;
+        if (event.key.toLowerCase() !== "z") return;
+        if (inField) return;
+        if (
+          snapshot.helpOpen ||
+          snapshot.picker !== null ||
+          snapshot.confirmDialog !== null
+        ) {
+          return;
+        }
+        if (snapshot.undoItem === null) return;
+        event.preventDefault();
+        store.undoItemChange();
+        return;
+      }
+      if (event.key === "?" && !event.altKey && !inField) {
+        if (snapshot.picker !== null || snapshot.confirmDialog !== null) return;
+        event.preventDefault();
+        store.toggleHelp();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [store]);
+
   return (
     <div
       ref={rootRef}

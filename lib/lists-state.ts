@@ -490,7 +490,7 @@ export function toggleAllVisible(selected: ReadonlySet<string>, visibleIds: stri
   return next;
 }
 
-interface ItemEdit {
+export interface ItemEdit {
   label: string;
   priority: "" | ItemPriority;
   due: string;
@@ -499,6 +499,13 @@ interface ItemEdit {
 
 export function editItemFields(item: ListItem, edit: ItemEdit, now: number): ListItem {
   if (isNestedListItem(item)) return item;
+  // Keep the original row (including done and unknown fields) and only touch
+  // the fields the editor owns; emptied metadata is deleted, not stored empty.
+  const next: ListItem = { ...item, label: edit.label.trim(), updatedAt: now };
+  if (edit.priority) next.priority = edit.priority;
+  else delete next.priority;
+  if (edit.due.trim()) next.due = edit.due.trim();
+  else delete next.due;
   const tags = [
     ...new Set(
       edit.tags
@@ -507,15 +514,9 @@ export function editItemFields(item: ListItem, edit: ItemEdit, now: number): Lis
         .filter(Boolean),
     ),
   ];
-  return {
-    id: item.id,
-    label: edit.label.trim(),
-    ...(item.done !== undefined ? { done: item.done } : {}),
-    ...(edit.priority ? { priority: edit.priority } : {}),
-    ...(edit.due.trim() ? { due: edit.due.trim() } : {}),
-    ...(tags.length > 0 ? { tags } : {}),
-    updatedAt: now,
-  };
+  if (tags.length > 0) next.tags = tags;
+  else delete next.tags;
+  return next;
 }
 
 export function itemsFingerprint(items: ListItem[]): string {

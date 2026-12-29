@@ -4,6 +4,8 @@ import {
   memo,
   useEffect,
   useRef,
+  useState,
+  type DragEvent as ReactDragEvent,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -73,6 +75,9 @@ interface ListsSidebarRowProps {
   store: ListsStore;
   deleteAction: FormAction;
   returnTo: string;
+  canCopyHere: boolean;
+  copyHereTitle: string;
+  duplicateDisabled: boolean;
 }
 
 const ListsSidebarRow = memo(function ListsSidebarRow({
@@ -85,8 +90,12 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
   store,
   deleteAction,
   returnTo,
+  canCopyHere,
+  copyHereTitle,
+  duplicateDisabled,
 }: ListsSidebarRowProps) {
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  const [dragOver, setDragOver] = useState(false);
   const displayName = entry.title.trim() || entry.description.trim();
   const untitled = displayName === "";
   const label = untitled ? UNTITLED_LIST_LABEL : displayName;
@@ -120,12 +129,123 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
     void store.deleteList(entry.id);
   }
 
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const details = detailsRef.current;
+      if (!details?.open) return;
+      if (event.target instanceof Node && details.contains(event.target)) return;
+      details.open = false;
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, []);
+
+  function handleRowDragStart(event: ReactDragEvent<HTMLDivElement>) {
+    if (renaming) {
+      event.preventDefault();
+      return;
+    }
+    const target = event.target as HTMLElement;
+    if (target.closest("button, input, textarea, summary, form, [data-list-menu]")) {
+      event.preventDefault();
+      return;
+    }
+    store.startListDrag(entry.id);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = "copy";
+      event.dataTransfer.setData("text/x-list-id", String(entry.id));
+      event.dataTransfer.setData("text/plain", `list:${entry.id}`);
+    }
+  }
+
+  function handleRowDragOver(event: ReactDragEvent<HTMLDivElement>) {
+    const snap = store.getSnapshot();
+    if (snap.draggedItemId !== null) {
+      if (active) {
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      if (!dragOver) setDragOver(true);
+      return;
+    }
+    if (snap.draggedListId !== null) {
+      if (snap.draggedListId === entry.id) {
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
+        if (dragOver) setDragOver(false);
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+      if (!dragOver) setDragOver(true);
+    }
+  }
+
+  function handleRowDragLeave(event: ReactDragEvent<HTMLDivElement>) {
+    const related = event.relatedTarget as Node | null;
+    if (related && event.currentTarget.contains(related)) return;
+    setDragOver(false);
+  }
+
+  function handleRowDrop(event: ReactDragEvent<HTMLDivElement>) {
+    const snap = store.getSnapshot();
+    if (snap.draggedItemId !== null) {
+      if (active) {
+        store.endItemDrag();
+        setDragOver(false);
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      const itemId = snap.draggedItemId;
+      setDragOver(false);
+      store.endItemDrag();
+      void store.moveItemToTarget(itemId, {
+        id: entry.id,
+        title: entry.title,
+        description: entry.description,
+        count: entry.count,
+        doneCount: entry.doneCount,
+        updated_at: entry.updated_at,
+      });
+      return;
+    }
+    if (snap.draggedListId !== null) {
+      if (snap.draggedListId === entry.id) {
+        store.endListDrag();
+        setDragOver(false);
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      const sourceId = snap.draggedListId;
+      setDragOver(false);
+      store.endListDrag();
+      store.requestMergeLists(sourceId, entry.id);
+    }
+  }
+
   return (
     <div
       data-list-id={String(entry.id)}
       data-list-untitled={untitled ? "" : undefined}
       data-updated-at={String(entry.updated_at)}
-      className="relative flex items-start gap-1"
+      data-drag-over={dragOver ? "" : undefined}
+      draggable={!renaming}
+      onDragStart={handleRowDragStart}
+      onDragOver={handleRowDragOver}
+      onDragLeave={handleRowDragLeave}
+      onDrop={handleRowDrop}
+      onDragEnd={() => {
+        setDragOver(false);
+        store.endListDrag();
+      }}
+      className={`relative flex items-start gap-1 rounded-lg ${
+        dragOver ? "ring-2 ring-accent" : ""
+      }`}
     >
       {renaming ? (
         <input
@@ -223,6 +343,40 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
                 className={MENU_ITEM + " text-foreground hover:bg-surface-muted"}
               >
                 Umbenennen
+              </button>
+              <button
+                type="button"
+                data-list-copy-here-btn=""
+                disabled={!canCopyHere}
+                onClick={() => {
+                  closeMenu();
+                  store.requestCopyOpenListInto(entry.id, label);
+                }}
+                aria-label={'Elemente der geöffneten Liste in "' + label + '" kopieren'}
+                title={copyHereTitle}
+                className={
+                  MENU_ITEM +
+                  " text-foreground hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
+                }
+              >
+                Elemente hierher kopieren
+              </button>
+              <button
+                type="button"
+                data-list-copy-btn=""
+                disabled={duplicateDisabled}
+                onClick={() => {
+                  closeMenu();
+                  void store.duplicateList(entry.id);
+                }}
+                aria-label={'Liste "' + label + '" duplizieren'}
+                title="Liste duplizieren"
+                className={
+                  MENU_ITEM +
+                  " text-foreground hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
+                }
+              >
+                Duplizieren
               </button>
               <form
                 method="POST"
@@ -552,6 +706,22 @@ export function ListsSidebar({
               store={store}
               deleteAction={deleteListAction}
               returnTo={currentHref}
+              canCopyHere={
+                snapshot.activeListId !== null &&
+                snapshot.activeListId !== entry.id &&
+                snapshot.items.length > 0 &&
+                !snapshot.transferBusy
+              }
+              copyHereTitle={
+                snapshot.activeListId === null
+                  ? "Bitte zuerst eine Liste öffnen"
+                  : snapshot.activeListId === entry.id
+                    ? "Die geöffnete Liste kann nicht in sich selbst kopiert werden"
+                    : snapshot.items.length === 0
+                      ? "Die geöffnete Liste ist leer"
+                      : "Elemente der geöffneten Liste hierher kopieren"
+              }
+              duplicateDisabled={snapshot.transferBusy}
             />
           ))}
         </div>

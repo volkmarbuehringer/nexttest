@@ -1,8 +1,29 @@
 "use client";
 
+import {
+  useRef,
+  useState,
+  type DragEvent as ReactDragEvent,
+  type FocusEvent as ReactFocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
+import { ListsConfirmDialog } from "@/components/lists/lists-confirm-dialog";
+import { ListsHelpDialog } from "@/components/lists/lists-help-dialog";
 import { ListsItemRow } from "@/components/lists/lists-item-row";
+import { ListsTargetPicker } from "@/components/lists/lists-target-picker";
+import { findTypeaheadTarget, nextFocusIndex } from "@/lib/lists-keyboard";
 import { isListsDirty, type ListsSnapshot, type ListsStore } from "@/lib/lists-store";
 import { UNTITLED_LIST_LABEL } from "@/lib/list-types";
+import {
+  buildVisibleItems,
+  countItemsByStatus,
+  distinctTags,
+  filterItems,
+  findNestedItemLabel,
+  sortModeLabel,
+  statusFilterLabel,
+  type SortMode,
+} from "@/lib/lists-state";
 
 const SECONDARY_BUTTON =
   "inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50";
@@ -11,6 +32,9 @@ const BANNER_BUTTON =
   "inline-flex min-h-9 items-center justify-center rounded-lg border border-border bg-background px-2.5 text-xs font-medium transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50";
 
 const BANNER = "mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border px-3 py-2.5 text-sm";
+
+const MENU_ITEM =
+  "flex min-h-10 w-full items-center rounded-md px-2 text-left text-sm transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50";
 
 function saveStatusLabel(snapshot: ListsSnapshot): string {
   if (snapshot.activeListId === null && snapshot.saveStatus === "saved") return "Nicht gespeichert";
@@ -46,6 +70,10 @@ export function ListsEditor({
   store: ListsStore;
   snapshot: ListsSnapshot;
 }) {
+  const moreRef = useRef<HTMLDetailsElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
   if (snapshot.loadingList) {
     return (
       <section
@@ -72,6 +100,252 @@ export function ListsEditor({
   const saving = snapshot.saveStatus === "saving";
   const totalCount = snapshot.items.length;
   const doneCount = snapshot.items.filter((item) => item.done === true).length;
+  const allTags = snapshot.editDraft !== null ? distinctTags(snapshot.items) : [];
+  const view = snapshot.view;
+  const selectedCount = snapshot.selectedItemIds.size;
+  const visibleItems = buildVisibleItems(
+    snapshot.items,
+    {
+      query: view.query,
+      status: view.status,
+      hideDone: view.hideDone,
+      sort: view.sort,
+      reverse: view.reverse,
+      shuffleOrder: view.shuffleOrder,
+    },
+    snapshot.clock,
+  );
+  const visibleIds = visibleItems.map((item) => item.id);
+  const statusCounts = countItemsByStatus(
+    filterItems(snapshot.items, view.query),
+    snapshot.clock,
+  );
+  const selectedVisibleCount = visibleIds.filter((id) =>
+    snapshot.selectedItemIds.has(id),
+  ).length;
+  const allVisibleSelected =
+    visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
+  const someVisibleSelected = selectedVisibleCount > 0 && !allVisibleSelected;
+  const hiddenSelectedCount = selectedCount - selectedVisibleCount;
+  const closeMore = () => {
+    if (moreRef.current) moreRef.current.open = false;
+  };
+  const reorderLocked =
+    view.query.trim() !== "" ||
+    view.status !== "all" ||
+    view.hideDone ||
+    view.sort !== "manual" ||
+    view.reverse ||
+    view.shuffleOrder !== null;
+  const activeItemId =
+    snapshot.focusedItemId !== null &&
+    visibleItems.some((item) => item.id === snapshot.focusedItemId)
+      ? snapshot.focusedItemId
+      : (visibleItems[0]?.id ?? null);
+
+  function focusRow(id: string): void {
+    requestAnimationFrame(() => {
+      const container = listRef.current;
+      if (!container) return;
+      const rows = container.querySelectorAll<HTMLElement>("[data-item-id]");
+      for (const row of rows) {
+        if (row.dataset.itemId === id) {
+          row.focus();
+          return;
+        }
+      }
+    });
+  }
+
+  function moveFocusTo(visibleIndex: number): void {
+    const target = visibleItems[visibleIndex];
+    if (!target) return;
+    store.setFocusedItemId(target.id);
+    focusRow(target.id);
+  }
+
+  function handleListFocus(event: ReactFocusEvent<HTMLDivElement>): void {
+    const target = event.target as HTMLElement;
+    if (!target.matches('[role="listitem"][data-item-id]')) return;
+    const id = target.dataset.itemId;
+    if (id) store.setFocusedItemId(id);
+  }
+
+  function handleListKeyDown(event: ReactKeyboardEvent<HTMLDivElement>): void {
+    const target = event.target as HTMLElement;
+    if (!target.matches('[role="listitem"][data-item-id]')) return;
+    const id = target.dataset.itemId;
+    if (!id) return;
+    const realIndex = snapshot.items.findIndex((item) => item.id === id);
+    const visibleIndex = visibleItems.findIndex((item) => item.id === id);
+    if (realIndex === -1 || visibleIndex === -1) return;
+    if (reorderLocked) {
+      if (
+        event.key === "ArrowDown" ||
+        event.key === "ArrowUp" ||
+        event.key === "Home" ||
+        event.key === "End"
+      ) {
+        event.preventDefault();
+        const next = nextFocusIndex(visibleItems.length, visibleIndex, event.key);
+        if (next !== -1) moveFocusTo(next);
+        return;
+      }
+      if (event.key.length === 1 && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        const next = findTypeaheadTarget(visibleItems, visibleIndex, event.key);
+        if (next !== -1) {
+          event.preventDefault();
+          moveFocusTo(next);
+        }
+      }
+      return;
+    }
+    if (event.ctrlKey || event.metaKey) {
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        event.preventDefault();
+        const targetIndex = event.key === "ArrowUp" ? realIndex - 1 : realIndex + 1;
+        if (store.moveItem(realIndex, targetIndex, { fast: true })) {
+          store.setFocusedItemId(id);
+          focusRow(id);
+        }
+        return;
+      }
+    }
+    const grabbedId = snapshot.grabbedId;
+    if (grabbedId === null) {
+      if (
+        event.key === "ArrowDown" ||
+        event.key === "ArrowUp" ||
+        event.key === "Home" ||
+        event.key === "End"
+      ) {
+        event.preventDefault();
+        const next = nextFocusIndex(visibleItems.length, visibleIndex, event.key);
+        if (next !== -1) moveFocusTo(next);
+        return;
+      }
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        store.setFocusedItemId(id);
+        store.grabItem(id);
+        return;
+      }
+      if (event.key.length === 1 && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        const next = findTypeaheadTarget(visibleItems, visibleIndex, event.key);
+        if (next !== -1) {
+          event.preventDefault();
+          moveFocusTo(next);
+        }
+      }
+      return;
+    }
+    const grabbedIndex = snapshot.items.findIndex((item) => item.id === grabbedId);
+    if (grabbedIndex === -1) return;
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      const targetIndex = event.key === "ArrowUp" ? grabbedIndex - 1 : grabbedIndex + 1;
+      if (store.moveItem(grabbedIndex, targetIndex, { fast: true })) {
+        store.setFocusedItemId(grabbedId);
+        store.announce(
+          `Position ${targetIndex + 1} von ${snapshot.items.length}`,
+        );
+        focusRow(grabbedId);
+      }
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      store.dropGrabbed();
+      focusRow(grabbedId);
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      store.cancelGrab();
+      focusRow(grabbedId);
+    }
+  }
+
+  function handleListDragStart(event: ReactDragEvent<HTMLDivElement>): void {
+    const target = event.target as HTMLElement;
+    if (target.closest("button, input, textarea, select, a, summary")) {
+      event.preventDefault();
+      return;
+    }
+    if (reorderLocked) {
+      event.preventDefault();
+      return;
+    }
+    const row = target.closest<HTMLElement>('[role="listitem"][data-item-id]');
+    if (!row) return;
+    const id = row.dataset.itemId;
+    if (!id) return;
+    const index = snapshot.items.findIndex((item) => item.id === id);
+    if (index === -1) return;
+    const item = snapshot.items[index]!;
+    if (
+      snapshot.editDraft?.id === id ||
+      (snapshot.editingNestedId !== null &&
+        findNestedItemLabel([item], snapshot.editingNestedId) !== null)
+    ) {
+      event.preventDefault();
+      return;
+    }
+    setDragIndex(index);
+    setDropIndex(null);
+    store.startItemDrag(id);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", id);
+    }
+  }
+
+  function handleListDragOver(event: ReactDragEvent<HTMLDivElement>): void {
+    if (dragIndex === null) return;
+    event.preventDefault();
+    const container = listRef.current;
+    if (!container) return;
+    const rows = Array.from(
+      container.querySelectorAll<HTMLElement>(':scope > [role="listitem"][data-item-id]'),
+    );
+    let nextDrop = snapshot.items.length;
+    for (let i = 0; i < rows.length; i++) {
+      const rect = rows[i]!.getBoundingClientRect();
+      if (event.clientY < rect.top + rect.height / 2) {
+        nextDrop = i;
+        break;
+      }
+    }
+    const isNoop = nextDrop === dragIndex || nextDrop === dragIndex + 1;
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = isNoop ? "none" : "move";
+    }
+    if (nextDrop !== dropIndex) setDropIndex(nextDrop);
+    const edge = 80;
+    if (event.clientY < edge) window.scrollBy(0, -14);
+    else if (event.clientY > window.innerHeight - edge) window.scrollBy(0, 14);
+  }
+
+  function handleListDrop(event: ReactDragEvent<HTMLDivElement>): void {
+    event.preventDefault();
+    const currentDrag = dragIndex;
+    const currentDrop = dropIndex;
+    setDragIndex(null);
+    setDropIndex(null);
+    store.endItemDrag();
+    if (currentDrag === null || currentDrop === null) return;
+    if (currentDrop === currentDrag || currentDrop === currentDrag + 1) return;
+    const adjusted = currentDrop > currentDrag ? currentDrop - 1 : currentDrop;
+    if (store.moveItem(currentDrag, adjusted, { fast: true })) {
+      store.announce(`Position ${adjusted + 1} von ${snapshot.items.length}`);
+    }
+  }
+
+  function handleListDragEnd(): void {
+    setDragIndex(null);
+    setDropIndex(null);
+    store.endItemDrag();
+  }
   const contextLabel =
     snapshot.activeListId === null
       ? "Neue Liste"
@@ -172,6 +446,18 @@ export function ListsEditor({
               {saveStatusLabel(snapshot)}
             </span>
           )}
+          <button
+            type="button"
+            data-help-button=""
+            onClick={() => store.toggleHelp()}
+            aria-label="Tastatur-Hilfe"
+            aria-expanded={snapshot.helpOpen}
+            aria-controls="lists-help-dialog"
+            title="Tastatur- und Maus-Hilfe"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-sm font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+          >
+            ?
+          </button>
         </div>
       </div>
 
@@ -293,6 +579,44 @@ export function ListsEditor({
           </div>
         ) : null}
 
+        {snapshot.transferError !== "" ? (
+          <div
+            role="alert"
+            data-transfer-error=""
+            className={`${BANNER} bg-danger-surface text-danger`}
+          >
+            <span className="min-w-0 flex-1">{snapshot.transferError}</span>
+            <button
+              type="button"
+              onClick={() => store.dismissTransferError()}
+              aria-label="Fehlermeldung schließen"
+              title="Schließen"
+              className={BANNER_BUTTON}
+            >
+              ×
+            </button>
+          </div>
+        ) : null}
+
+        {snapshot.transferNotice !== "" ? (
+          <div
+            role="status"
+            data-transfer-notice=""
+            className={`${BANNER} bg-surface-muted`}
+          >
+            <span className="min-w-0 flex-1">{snapshot.transferNotice}</span>
+            <button
+              type="button"
+              onClick={() => store.dismissTransferNotice()}
+              aria-label="Hinweis schließen"
+              title="Schließen"
+              className={BANNER_BUTTON}
+            >
+              ×
+            </button>
+          </div>
+        ) : null}
+
         {snapshot.activeListId === null ? (
           <p className="mb-3 text-xs text-muted">
             {!snapshot.title.trim() && !snapshot.description.trim()
@@ -371,34 +695,404 @@ export function ListsEditor({
           >
             + Element hinzufügen
           </button>
+          <button
+            type="button"
+            data-insert-list-trigger=""
+            onClick={() => store.openInsertPicker()}
+            disabled={
+              snapshot.activeListId === null || saving || snapshot.transferBusy
+            }
+            title={
+              snapshot.activeListId === null
+                ? "Liste zuerst speichern, um eine andere Liste einzufügen"
+                : "Eine andere Liste als Kopie in diese Liste einfügen"
+            }
+            className={`${SECONDARY_BUTTON} shrink-0`}
+          >
+            ⧉ Liste einfügen
+          </button>
         </div>
 
         <div className="overflow-hidden rounded-xl border border-border">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-              Elemente
-            </h2>
-            <span className="text-xs text-muted tabular-nums">
-              {totalCount > 0
-                ? `${doneCount} von ${totalCount} erledigt`
-                : "0 Einträge"}
-            </span>
+            <div className="flex items-center gap-2">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+                Elemente
+              </h2>
+              <input
+                type="checkbox"
+                checked={allVisibleSelected}
+                ref={(el) => {
+                  if (el) el.indeterminate = someVisibleSelected;
+                }}
+                disabled={visibleIds.length === 0}
+                onChange={() => store.toggleSelectAllVisible()}
+                aria-label="Alle sichtbaren Elemente auswählen"
+                title="Alle sichtbaren Elemente auswählen"
+                className="size-4"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted tabular-nums">
+                {totalCount > 0
+                  ? `${doneCount} von ${totalCount} erledigt`
+                  : "0 Einträge"}
+              </span>
+              <details ref={moreRef} className="relative">
+                <summary
+                  data-lists-more-trigger=""
+                  aria-label="Weitere Aktionen"
+                  title="Weitere Aktionen"
+                  className="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg text-base text-muted transition-colors hover:bg-surface-muted hover:text-foreground [&::-webkit-details-marker]:hidden"
+                >
+                  <span aria-hidden="true">⋯</span>
+                </summary>
+                <div
+                  data-lists-more-menu=""
+                  role="group"
+                  aria-label="Weitere Aktionen"
+                  className="absolute right-0 top-full z-30 mt-1 flex w-56 flex-col gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-lg"
+                >
+                  <button
+                    type="button"
+                    data-help-menu-item=""
+                    onClick={() => {
+                      closeMore();
+                      store.openHelp();
+                    }}
+                    title="Tastatur- und Maus-Hilfe"
+                    className={`${MENU_ITEM} text-foreground`}
+                  >
+                    ? Tastatur-Hilfe
+                  </button>
+                  <button
+                    type="button"
+                    data-clear-done=""
+                    disabled={doneCount === 0}
+                    onClick={() => {
+                      closeMore();
+                      store.clearDone();
+                    }}
+                    title="Alle erledigten Elemente aus der Liste entfernen"
+                    className={`${MENU_ITEM} text-foreground`}
+                  >
+                    ✔ Nur Erledigte löschen
+                  </button>
+                  <button
+                    type="button"
+                    data-delete-selected=""
+                    disabled={selectedCount === 0}
+                    onClick={() => {
+                      closeMore();
+                      store.deleteSelected();
+                    }}
+                    title="Ausgewählte Elemente aus der Liste entfernen (auch verborgene)"
+                    className={`${MENU_ITEM} text-danger hover:bg-danger-surface`}
+                  >
+                    {selectedCount > 0
+                      ? `✕ Auswahl löschen (${selectedCount})`
+                      : "✕ Auswahl löschen"}
+                  </button>
+                  <button
+                    type="button"
+                    data-clear-all=""
+                    disabled={totalCount === 0}
+                    onClick={() => {
+                      closeMore();
+                      store.requestClearAll();
+                    }}
+                    title="Alle Elemente dieser Liste löschen"
+                    className={`${MENU_ITEM} text-danger hover:bg-danger-surface`}
+                  >
+                    ✕ Alle löschen
+                  </button>
+                </div>
+              </details>
+            </div>
           </div>
+          {selectedCount > 0 ? (
+            <div
+              data-bulk-bar=""
+              className="flex flex-wrap items-center gap-2 border-b border-border bg-surface-muted/50 px-3 py-2 text-xs"
+            >
+              <span
+                data-bulk-count={String(selectedCount)}
+                data-bulk-hidden={
+                  hiddenSelectedCount > 0 ? String(hiddenSelectedCount) : undefined
+                }
+                title={
+                  hiddenSelectedCount > 0
+                    ? `${hiddenSelectedCount} ausgewählte Elemente sind in dieser Ansicht verborgen`
+                    : undefined
+                }
+                className="font-semibold"
+              >
+                {selectedCount} ausgewählt
+                {hiddenSelectedCount > 0
+                  ? ` (inkl. ${hiddenSelectedCount} verborgener)`
+                  : ""}
+              </span>
+              <button
+                type="button"
+                data-select-visible=""
+                onClick={() => store.toggleSelectAllVisible()}
+                className={BANNER_BUTTON}
+              >
+                {allVisibleSelected
+                  ? hiddenSelectedCount > 0
+                    ? "Sichtbare abwählen"
+                    : "Auswahl aufheben"
+                  : "Alle sichtbaren auswählen"}
+              </button>
+              <button
+                type="button"
+                data-bulk-done=""
+                onClick={() => store.setDoneSelected(true)}
+                disabled={snapshot.transferBusy}
+                title="Alle ausgewählten Elemente als erledigt markieren (auch verborgene)"
+                className={BANNER_BUTTON}
+              >
+                ✓ Als erledigt
+              </button>
+              <button
+                type="button"
+                data-bulk-open=""
+                onClick={() => store.setDoneSelected(false)}
+                disabled={snapshot.transferBusy}
+                title="Alle ausgewählten Elemente als offen markieren (auch verborgene)"
+                className={BANNER_BUTTON}
+              >
+                ○ Als offen
+              </button>
+              <span className="flex-1" />
+              <button
+                type="button"
+                data-bulk-copy=""
+                onClick={() =>
+                  store.openTargetPicker("copy", [...snapshot.selectedItemIds])
+                }
+                disabled={snapshot.transferBusy}
+                title="Ausgewählte Elemente in eine andere Liste kopieren"
+                className={BANNER_BUTTON}
+              >
+                ⧉ In Liste kopieren
+              </button>
+              <button
+                type="button"
+                data-bulk-move=""
+                onClick={() =>
+                  store.openTargetPicker("move", [...snapshot.selectedItemIds])
+                }
+                disabled={snapshot.transferBusy}
+                title="Ausgewählte Elemente in eine andere Liste verschieben"
+                className="inline-flex min-h-9 items-center justify-center rounded-lg bg-accent px-2.5 text-xs font-semibold text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                → In Liste verschieben
+              </button>
+              <button
+                type="button"
+                data-bulk-delete=""
+                onClick={() => store.deleteSelected()}
+                disabled={snapshot.transferBusy}
+                title="Ausgewählte Elemente löschen"
+                className="inline-flex min-h-9 items-center justify-center rounded-lg border border-danger px-2.5 text-xs font-medium text-danger transition-colors hover:bg-danger-surface disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                ✕ Auswahl löschen
+              </button>
+              <button
+                type="button"
+                onClick={() => store.clearSelection()}
+                title="Auswahl aufheben"
+                aria-label="Auswahl aufheben"
+                className={BANNER_BUTTON}
+              >
+                ✕
+              </button>
+            </div>
+          ) : null}
+          {totalCount > 0 ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+                <input
+                  id="lists-inner-filter"
+                  type="search"
+                  value={view.query}
+                  onChange={(event) => store.setViewQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" && view.query !== "") {
+                      event.preventDefault();
+                      store.setViewQuery("");
+                    }
+                  }}
+                  placeholder="Elemente durchsuchen…"
+                  maxLength={200}
+                  aria-label="Elemente durchsuchen"
+                  className="min-h-9 min-w-0 flex-[1_1_180px] rounded-lg border border-border bg-background px-3 text-sm outline-none transition-colors focus:border-accent"
+                />
+                <select
+                  aria-label="Sortieren"
+                  value={view.sort}
+                  onChange={(event) =>
+                    store.setSortMode(event.target.value as SortMode)
+                  }
+                  title="Ansicht sortieren (nicht gespeichert)"
+                  className="min-h-9 rounded-lg border border-border bg-background px-2 text-xs outline-none transition-colors focus:border-accent"
+                >
+                  {(["manual", "az", "done", "due", "updated"] as const).map((mode) => (
+                    <option key={mode} value={mode}>
+                      {sortModeLabel(mode)}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  data-reverse-view=""
+                  aria-pressed={view.reverse}
+                  onClick={() => store.toggleReverse()}
+                  title="Ansicht umkehren (nicht gespeichert)"
+                  className={`min-h-9 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+                    view.reverse
+                      ? "border-accent bg-accent text-accent-foreground"
+                      : "border-border bg-background text-muted hover:bg-surface-muted"
+                  }`}
+                >
+                  ↺ Umkehren
+                </button>
+                <button
+                  type="button"
+                  data-shuffle-view=""
+                  disabled={totalCount < 2}
+                  onClick={() => store.reshuffle()}
+                  title="Ansicht mischen (nicht gespeichert)"
+                  className="min-h-9 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  ⇄ Mischen
+                </button>
+              </div>
+              <div
+                data-status-bar=""
+                className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2"
+              >
+                <div
+                  role="group"
+                  aria-label="Nach Status filtern"
+                  className="flex flex-wrap items-center gap-1"
+                >
+                  {(["all", "open", "done", "overdue"] as const).map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      data-status-filter={status}
+                      data-status-count={String(statusCounts[status])}
+                      aria-pressed={view.status === status}
+                      onClick={() => store.setStatusFilter(status)}
+                      className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors ${
+                        view.status === status
+                          ? "border-accent bg-accent text-accent-foreground"
+                          : "border-border bg-background text-muted hover:bg-surface-muted"
+                      }`}
+                    >
+                      {statusFilterLabel(status)}
+                      <span className="tabular-nums opacity-80">
+                        {statusCounts[status]}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <label
+                  className="ml-auto flex items-center gap-1.5 text-xs text-muted"
+                  title={
+                    view.status === "done"
+                      ? "Im Tab „Erledigt“ nicht verfügbar"
+                      : "Erledigte Elemente ausblenden"
+                  }
+                >
+                  <input
+                    type="checkbox"
+                    checked={view.hideDone}
+                    disabled={view.status === "done"}
+                    data-hide-done=""
+                    onChange={(event) => store.setHideDone(event.target.checked)}
+                    className="size-4"
+                  />
+                  Erledigte ausblenden
+                </label>
+              </div>
+            </>
+          ) : null}
           {totalCount === 0 ? (
             <p className="px-3 py-10 text-center text-sm text-muted">
               Noch keine Elemente. Füge oben eines hinzu.
             </p>
+          ) : visibleItems.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 px-3 py-10 text-center text-sm text-muted">
+              <p>
+                {view.query.trim()
+                  ? `Keine Treffer für „${view.query.trim()}“.`
+                  : "Keine Elemente in dieser Ansicht."}
+              </p>
+              <button
+                type="button"
+                onClick={() => store.clearViewFilters()}
+                className="inline-flex min-h-9 items-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-surface-muted"
+              >
+                Filter zurücksetzen
+              </button>
+            </div>
           ) : (
-            <div role="list" className="divide-y divide-border">
-              {snapshot.items.map((item) => {
-                const editing = snapshot.editingItemId === item.id;
+            <div
+              ref={listRef}
+              role="list"
+              className="divide-y divide-border"
+              onKeyDown={handleListKeyDown}
+              onFocus={handleListFocus}
+              onDragStart={handleListDragStart}
+              onDragOver={handleListDragOver}
+              onDrop={handleListDrop}
+              onDragEnd={handleListDragEnd}
+              onDragLeave={(event) => {
+                const related = event.relatedTarget as Node | null;
+                if (related && event.currentTarget.contains(related)) return;
+                setDropIndex(null);
+              }}
+            >
+              {visibleItems.map((item) => {
+                const realIndex = snapshot.items.findIndex(
+                  (entry) => entry.id === item.id,
+                );
+                const editing = snapshot.editDraft?.id === item.id;
+                const nestedEditing =
+                  snapshot.editingNestedId !== null &&
+                  findNestedItemLabel([item], snapshot.editingNestedId) !== null;
+                const noopDrop =
+                  dropIndex === dragIndex || dropIndex === dragIndex! + 1;
+                const dropIndicator =
+                  dragIndex !== null && dropIndex !== null && !noopDrop
+                    ? realIndex === dropIndex
+                      ? ("before" as const)
+                      : dropIndex === snapshot.items.length &&
+                          realIndex === snapshot.items.length - 1
+                        ? ("after" as const)
+                        : null
+                    : null;
+                const dragging =
+                  realIndex !== -1 &&
+                  (dragIndex === realIndex || snapshot.draggedItemId === item.id);
                 return (
                   <ListsItemRow
                     key={item.id}
                     item={item}
                     store={store}
-                    editing={editing}
-                    editLabel={editing ? snapshot.editLabel : undefined}
+                    editDraft={editing ? snapshot.editDraft ?? undefined : undefined}
+                    tagOptions={editing ? allTags : undefined}
+                    editingNestedId={nestedEditing ? snapshot.editingNestedId : null}
+                    nestedEditText={nestedEditing ? snapshot.nestedEditText : undefined}
+                    selected={snapshot.selectedItemIds.has(item.id)}
+                    tabIndex={activeItemId === item.id ? 0 : -1}
+                    draggable={!reorderLocked && !editing && !nestedEditing}
+                    grabbed={snapshot.grabbedId === item.id}
+                    dragging={dragging}
+                    dropIndicator={dropIndicator}
                   />
                 );
               })}
@@ -406,6 +1100,11 @@ export function ListsEditor({
           )}
         </div>
       </div>
+      {snapshot.picker !== null ? (
+        <ListsTargetPicker store={store} snapshot={snapshot} />
+      ) : null}
+      {snapshot.confirmDialog !== null ? <ListsConfirmDialog store={store} /> : null}
+      {snapshot.helpOpen ? <ListsHelpDialog store={store} /> : null}
     </section>
   );
 }

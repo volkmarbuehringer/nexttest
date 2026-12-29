@@ -355,6 +355,28 @@ describe("bulk operations, editing and fingerprints", () => {
       label: "N",
       kind: "list",
     });
+    const withUnknown = {
+      id: "u",
+      label: "U",
+      done: false,
+      custom: "keep",
+    } as unknown as Parameters<typeof editItemFields>[0];
+    expect(
+      editItemFields(
+        withUnknown,
+        { label: "U2", priority: "low", due: "2026-03-04", tags: "a, b" },
+        5,
+      ),
+    ).toEqual({
+      id: "u",
+      label: "U2",
+      done: false,
+      custom: "keep",
+      priority: "low",
+      due: "2026-03-04",
+      tags: ["a", "b"],
+      updatedAt: 5,
+    });
   });
 
   it("fingerprint round-trips and tag tokens replace correctly", () => {

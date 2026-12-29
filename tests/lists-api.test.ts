@@ -332,3 +332,248 @@ describe("listsApi.sendKeepalivePatch", () => {
     await Promise.resolve();
   });
 });
+
+describe("listsApi.searchTargets", () => {
+  it("searches targets with a trimmed filter and parses rows", async () => {
+    const fetchMock = stubFetch(() =>
+      jsonResponse({
+        data: [
+          { id: 8, title: "Einkaufen", description: "", count: 2, doneCount: 1, updated_at: 5 },
+          { id: "bad" },
+          { id: 9, title: "", description: "Ohne Titel", count: "3", updated_at: 4 },
+        ],
+        hasMore: true,
+      }),
+    );
+    const outcome = await listsApi.searchTargets("  eink  ");
+    expect(outcome).toEqual({
+      status: "ok",
+      targets: [
+        { id: 8, title: "Einkaufen", description: "", count: 2, doneCount: 1, updated_at: 5 },
+        { id: 9, title: "", description: "Ohne Titel", count: 3, doneCount: 0, updated_at: 4 },
+      ],
+      hasMore: true,
+    });
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/lists/targets?limit=100&filter=eink");
+    const init = requestInit(fetchMock);
+    expect(init.method).toBe("GET");
+    expect(init.cache).toBe("no-store");
+  });
+
+  it("omits a blank filter and maps failures", async () => {
+    const fetchMock = stubFetch(() => jsonResponse({ data: [], hasMore: false }));
+    expect(await listsApi.searchTargets("   ")).toEqual({
+      status: "ok",
+      targets: [],
+      hasMore: false,
+    });
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/lists/targets?limit=100");
+    stubFetch(() => jsonResponse({}, 401));
+    expect(await listsApi.searchTargets("x")).toEqual({ status: "error", network: false });
+    stubFetch(() => Promise.reject(new Error("offline")));
+    expect(await listsApi.searchTargets("x")).toEqual({ status: "error", network: true });
+  });
+});
+
+describe("listsApi.insertList", () => {
+  it("posts the source id with If-Match and parses the updated target", async () => {
+    const fetchMock = stubFetch(() =>
+      jsonResponse({ id: 7, title: "Host", description: "", items: [], updated_at: 99 }),
+    );
+    expect(await listsApi.insertList(7, 8, 11)).toEqual({
+      status: "ok",
+      state: { id: 7, title: "Host", description: "", items: [], updated_at: 99 },
+    });
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/lists/7/insert-list");
+    const init = requestInit(fetchMock);
+    expect(init.method).toBe("POST");
+    expect((init.headers as Record<string, string>)["If-Match"]).toBe("11");
+    expect(JSON.parse(String(init.body))).toEqual({ sourceId: 8 });
+  });
+
+  it("maps conflict, not found, bad request and failures", async () => {
+    stubFetch(() =>
+      jsonResponse({ id: 7, title: "Aktuell", description: "", items: [], updated_at: 12 }, 409),
+    );
+    expect(await listsApi.insertList(7, 8, 11)).toEqual({
+      status: "conflict",
+      state: { id: 7, title: "Aktuell", description: "", items: [], updated_at: 12 },
+    });
+    stubFetch(() => jsonResponse({ error: "nope" }, 404));
+    expect(await listsApi.insertList(7, 8, 11)).toEqual({ status: "not_found" });
+    stubFetch(() => jsonResponse({ error: "bad" }, 400));
+    expect(await listsApi.insertList(7, 8, 11)).toEqual({ status: "bad_request" });
+    stubFetch(() => jsonResponse({ error: "boom" }, 500));
+    expect(await listsApi.insertList(7, 8, 11)).toEqual({ status: "error", network: false });
+    stubFetch(() => Promise.reject(new Error("offline")));
+    expect(await listsApi.insertList(7, 8, 11)).toEqual({ status: "error", network: true });
+  });
+});
+
+describe("listsApi.copyList", () => {
+  it("posts to the copy endpoint and maps outcomes", async () => {
+    const fetchMock = stubFetch(() =>
+      jsonResponse({ id: 9, title: "Kopie", description: "", items: [], updated_at: 5 }),
+    );
+    expect(await listsApi.copyList(7)).toEqual({
+      status: "ok",
+      state: { id: 9, title: "Kopie", description: "", items: [], updated_at: 5 },
+    });
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/lists/7/copy");
+    expect(requestInit(fetchMock).method).toBe("POST");
+    stubFetch(() => jsonResponse({ error: "nope" }, 404));
+    expect(await listsApi.copyList(7)).toEqual({ status: "not_found" });
+    stubFetch(() => jsonResponse({}, 500));
+    expect(await listsApi.copyList(7)).toEqual({ status: "error", network: false });
+    stubFetch(() => Promise.reject(new Error("offline")));
+    expect(await listsApi.copyList(7)).toEqual({ status: "error", network: true });
+  });
+});
+
+describe("listsApi.copyItems", () => {
+  it("posts item ids with If-Match and parses target + copied count", async () => {
+    const fetchMock = stubFetch(() =>
+      jsonResponse({
+        id: 2,
+        title: "Ziel",
+        description: "",
+        items: [{ id: "n", label: "Neu" }],
+        updated_at: 44,
+        copied: 1,
+      }),
+    );
+    expect(await listsApi.copyItems(1, 2, ["a"], 33)).toEqual({
+      status: "ok",
+      copied: 1,
+      target: {
+        id: 2,
+        title: "Ziel",
+        description: "",
+        items: [{ id: "n", label: "Neu" }],
+        updated_at: 44,
+      },
+    });
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/lists/1/copy-items");
+    const init = requestInit(fetchMock);
+    expect(init.method).toBe("POST");
+    expect((init.headers as Record<string, string>)["If-Match"]).toBe("33");
+    expect(JSON.parse(String(init.body))).toEqual({ targetId: 2, itemIds: ["a"] });
+  });
+
+  it("maps conflict, not found, bad request and failures", async () => {
+    stubFetch(() =>
+      jsonResponse({ id: 1, title: "Aktuell", description: "", items: [], updated_at: 12 }, 409),
+    );
+    expect(await listsApi.copyItems(1, 2, ["a"], 11)).toEqual({
+      status: "conflict",
+      state: { id: 1, title: "Aktuell", description: "", items: [], updated_at: 12 },
+    });
+    stubFetch(() => jsonResponse({}, 404));
+    expect(await listsApi.copyItems(1, 2, ["a"], 11)).toEqual({ status: "not_found" });
+    stubFetch(() => jsonResponse({}, 400));
+    expect(await listsApi.copyItems(1, 2, ["a"], 11)).toEqual({ status: "bad_request" });
+    stubFetch(() => jsonResponse({}, 500));
+    expect(await listsApi.copyItems(1, 2, ["a"], 11)).toEqual({
+      status: "error",
+      network: false,
+    });
+    stubFetch(() => Promise.reject(new Error("offline")));
+    expect(await listsApi.copyItems(1, 2, ["a"], 11)).toEqual({
+      status: "error",
+      network: true,
+    });
+  });
+});
+
+describe("listsApi.moveItem and moveItems", () => {
+  it("posts single and bulk moves with If-Match and parses both states", async () => {
+    const source = { id: 1, title: "Quelle", description: "", items: [], updated_at: 7 };
+    const target = { id: 2, title: "Ziel", description: "", items: [], updated_at: 7 };
+    const fetchMock = stubFetch(() => jsonResponse({ source, target }));
+    expect(await listsApi.moveItem(1, 2, "a", 5)).toEqual({
+      status: "ok",
+      source,
+      target,
+    });
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/lists/1/move");
+    const init = requestInit(fetchMock);
+    expect((init.headers as Record<string, string>)["If-Match"]).toBe("5");
+    expect(JSON.parse(String(init.body))).toEqual({ targetId: 2, itemId: "a" });
+
+    const fetchBulk = stubFetch(() => jsonResponse({ source, target, moved: 2 }));
+    expect(await listsApi.moveItems(1, 2, ["a", "b"], 6)).toEqual({
+      status: "ok",
+      source,
+      target,
+      moved: 2,
+    });
+    expect(fetchBulk.mock.calls[0]![0]).toBe("/api/lists/1/move-items");
+    expect(JSON.parse(String(requestInit(fetchBulk).body))).toEqual({
+      targetId: 2,
+      itemIds: ["a", "b"],
+    });
+  });
+
+  it("maps conflict, not found, bad request and failures for both", async () => {
+    stubFetch(() =>
+      jsonResponse({ id: 1, title: "Aktuell", description: "", items: [], updated_at: 12 }, 409),
+    );
+    expect(await listsApi.moveItem(1, 2, "a", 11)).toEqual({
+      status: "conflict",
+      state: { id: 1, title: "Aktuell", description: "", items: [], updated_at: 12 },
+    });
+    stubFetch(() =>
+      jsonResponse({ id: 1, title: "Aktuell", description: "", items: [], updated_at: 12 }, 409),
+    );
+    expect(await listsApi.moveItems(1, 2, ["a"], 11)).toEqual({
+      status: "conflict",
+      state: { id: 1, title: "Aktuell", description: "", items: [], updated_at: 12 },
+    });
+    stubFetch(() => jsonResponse({}, 404));
+    expect(await listsApi.moveItem(1, 2, "a", 11)).toEqual({ status: "not_found" });
+    stubFetch(() => jsonResponse({}, 400));
+    expect(await listsApi.moveItems(1, 2, ["a"], 11)).toEqual({ status: "bad_request" });
+    stubFetch(() => jsonResponse({ source: {}, target: {} }, 200));
+    expect(await listsApi.moveItem(1, 2, "a", 11)).toEqual({
+      status: "error",
+      network: false,
+    });
+    stubFetch(() => Promise.reject(new Error("offline")));
+    expect(await listsApi.moveItems(1, 2, ["a"], 11)).toEqual({
+      status: "error",
+      network: true,
+    });
+  });
+});
+
+describe("listsApi.merge", () => {
+  it("posts the target id with If-Match and parses the target", async () => {
+    const fetchMock = stubFetch(() =>
+      jsonResponse({ id: 2, title: "Ziel", description: "", items: [], updated_at: 9 }),
+    );
+    expect(await listsApi.merge(1, 2, 4)).toEqual({
+      status: "ok",
+      target: { id: 2, title: "Ziel", description: "", items: [], updated_at: 9 },
+    });
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/lists/1/merge");
+    const init = requestInit(fetchMock);
+    expect((init.headers as Record<string, string>)["If-Match"]).toBe("4");
+    expect(JSON.parse(String(init.body))).toEqual({ targetId: 2 });
+  });
+
+  it("maps conflict, bad request and failures", async () => {
+    stubFetch(() =>
+      jsonResponse({ id: 1, title: "Aktuell", description: "", items: [], updated_at: 12 }, 409),
+    );
+    expect(await listsApi.merge(1, 2, 11)).toEqual({
+      status: "conflict",
+      state: { id: 1, title: "Aktuell", description: "", items: [], updated_at: 12 },
+    });
+    stubFetch(() => jsonResponse({}, 404));
+    expect(await listsApi.merge(1, 2, 11)).toEqual({ status: "not_found" });
+    stubFetch(() => jsonResponse({}, 400));
+    expect(await listsApi.merge(1, 2, 11)).toEqual({ status: "bad_request" });
+    stubFetch(() => Promise.reject(new Error("offline")));
+    expect(await listsApi.merge(1, 2, 11)).toEqual({ status: "error", network: true });
+  });
+});
