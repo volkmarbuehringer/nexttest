@@ -12,7 +12,7 @@ export function useTouchOnlyMenuItem<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => {
     const node = ref.current;
-    if (!node) return;
+    if (!node) return undefined;
     const media = window.matchMedia("(max-width: 768px)");
     const sync = () => {
       node.hidden = !media.matches;

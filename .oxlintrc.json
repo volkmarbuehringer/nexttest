@@ -1,0 +1,106 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "off",
+    "nursery": "off",
+    "pedantic": "off",
+    "perf": "off",
+    "restriction": "off",
+    "style": "off",
+    "suspicious": "off"
+  },
+  "env": {
+    "builtin": true
+  },
+  "ignorePatterns": [
+    "**/*.d.ts",
+    "**/.next/**",
+    "**/dist/**",
+    "**/docs/**",
+    "**/coverage/**",
+    "**/*.min.js",
+    "**/public/assets/**",
+    "node_modules/**"
+  ],
+  "options": {
+    "typeAware": true
+  },
+  "settings": {
+    "jsdoc": {
+      "ignorePrivate": true,
+      "tagNamePreference": {
+        "return": "return",
+        "category": "category"
+      }
+    }
+  },
+  "rules": {
+    "no-unused-vars": [
+      "error",
+      {
+        "args": "all",
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrors": "none",
+        "ignoreRestSiblings": true
+      }
+    ],
+    "no-unused-expressions": "off",
+    "no-useless-escape": "off",
+    "no-async-promise-executor": "off",
+    "no-control-regex": "off",
+    "no-useless-catch": "off",
+    "jsdoc/require-yields": "off"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.{ts,tsx}"],
+      "plugins": ["typescript", "import"],
+      "jsPlugins": [
+        "./scripts/oxlint-plugins/interface-pascal-case-plugin.ts",
+        "./scripts/oxlint-plugins/no-typescript-accessibility-plugin.ts"
+      ],
+      "rules": {
+        "@typescript-eslint/consistent-type-imports": [
+          "error",
+          {
+            "prefer": "type-imports",
+            "fixStyle": "separate-type-imports"
+          }
+        ],
+        "@typescript-eslint/consistent-type-exports": [
+          "error",
+          {
+            "fixMixedExportsWithInlineTypeSpecifier": false
+          }
+        ],
+        "@typescript-eslint/no-explicit-any": "error",
+        "typescript/no-floating-promises": "error",
+        "remix-interface/interface-pascal-case": "error",
+        "remix-typescript/no-typescript-accessibility": "error"
+      }
+    },
+    {
+      "files": ["**/*.{ts,tsx,js,jsx}"],
+      "jsPlugins": [
+        "./scripts/oxlint-plugins/prefer-let-locals-plugin.ts",
+        "./scripts/oxlint-plugins/canonical-header-names-plugin.ts",
+        "./scripts/oxlint-plugins/no-nested-interactive-plugin.ts"
+      ],
+      "rules": {
+        "remix-headers/canonical-header-name": "error",
+        "remix-style/prefer-const-module-scope": "error",
+        "remix-a11y/no-nested-interactive": "error",
+        "no-var": "error",
+        "arrow-body-style": ["error", "as-needed"],
+        "unicorn/no-array-sort": "error",
+        "unicorn/no-array-reverse": "error",
+        "preserve-caught-error": "error",
+        "no-unsafe-optional-chaining": "error",
+        "no-shadow": "error",
+        "typescript/no-unnecessary-type-arguments": "error",
+        "typescript/consistent-return": "error"
+      }
+    }
+  ]
+}

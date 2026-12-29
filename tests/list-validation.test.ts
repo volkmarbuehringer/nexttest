@@ -14,6 +14,7 @@ import {
   LIST_ITEM_LABEL_MAX_LENGTH,
   LIST_TITLE_MAX_LENGTH,
   MAX_LIST_NESTING_DEPTH,
+  type ListItemInput,
 } from "@/lib/list-types";
 import {
   parseIfMatchValue,
@@ -251,7 +252,7 @@ describe("list item helpers", () => {
     for (let i = 0; i < MAX_LIST_NESTING_DEPTH + 2; i++) {
       payload = { label: `n${i}`, kind: "list", items: [payload] };
     }
-    const normalized = normalizeListItems([payload as unknown as import("@/lib/list-types").ListItemInput]);
+    const normalized = normalizeListItems([payload as unknown as ListItemInput]);
     let depth = 0;
     let current = normalized;
     while (current[0]?.kind === "list") {

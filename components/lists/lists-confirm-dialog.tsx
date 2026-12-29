@@ -11,7 +11,7 @@ export function ListsConfirmDialog({ store }: { store: ListsStore }) {
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
+    if (!dialog) return undefined;
     if (!dialog.open) dialog.showModal();
     return () => {
       if (dialog.open) dialog.close();

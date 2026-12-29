@@ -39,7 +39,7 @@ export async function lockListRows(
   scopeUserId?: number,
 ): Promise<Map<number, ListRow> | null> {
   const rows = new Map<number, ListRow>();
-  const sortedIds = [...new Set(ids)].sort((a, b) => a - b);
+  const sortedIds = [...new Set(ids)].toSorted((a, b) => a - b);
   for (const id of sortedIds) {
     const values: unknown[] = [id];
     let ownerClause = "";

@@ -16,7 +16,7 @@ export function ListsSidebarToggle() {
 
   useEffect(() => {
     const toggle = buttonRef.current;
-    if (!toggle) return;
+    if (!toggle) return undefined;
 
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;

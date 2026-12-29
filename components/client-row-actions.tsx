@@ -54,7 +54,7 @@ export function ClientRowActions({
 
   useEffect(() => {
     if (!open) {
-      return;
+      return undefined;
     }
 
     function handlePointerDown(event: PointerEvent) {

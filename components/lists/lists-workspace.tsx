@@ -34,7 +34,7 @@ export function ListsWorkspace({ initial }: { initial: ListsInitialData }) {
   // Browser-only hydration marker (also used by e2e smoke checks).
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root) return undefined;
     root.setAttribute("data-lists-hydrated", "true");
     return () => {
       root.removeAttribute("data-lists-hydrated");
@@ -94,8 +94,8 @@ export function ListsWorkspace({ initial }: { initial: ListsInitialData }) {
         target?.closest?.(
           "input, textarea, select, [contenteditable=''], [contenteditable='true']",
         ) ?? null;
-      const snapshot = store.getSnapshot();
-      if (event.key === "Escape" && !inField && snapshot.grabbedId !== null) {
+      const current = store.getSnapshot();
+      if (event.key === "Escape" && !inField && current.grabbedId !== null) {
         event.preventDefault();
         store.cancelGrab();
         return;
@@ -105,9 +105,9 @@ export function ListsWorkspace({ initial }: { initial: ListsInitialData }) {
         if (event.key.toLowerCase() !== "z") return;
         if (inField) return;
         if (
-          snapshot.helpOpen ||
-          snapshot.picker !== null ||
-          snapshot.confirmDialog !== null
+          current.helpOpen ||
+          current.picker !== null ||
+          current.confirmDialog !== null
         ) {
           return;
         }

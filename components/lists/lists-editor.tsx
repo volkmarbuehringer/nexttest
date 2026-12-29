@@ -168,7 +168,7 @@ export function ListsEditor({
   // Dismiss the row action menu from anywhere outside its trigger/actions or
   // on Escape, restoring focus to the row/kebab that owned it.
   useEffect(() => {
-    if (openItemMenuId === null) return;
+    if (openItemMenuId === null) return undefined;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;

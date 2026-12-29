@@ -67,7 +67,7 @@ function isPlainLeftClick(event: {
 function buildSizeOptions(current: ListsSize): number[] {
   const base = [15, 30, 50];
   if (current === "all" || base.includes(current)) return base;
-  return [...base, current].sort((a, b) => a - b);
+  return [...base, current].toSorted((a, b) => a - b);
 }
 
 function sidebarLinksInNav(nav: HTMLElement | null): HTMLAnchorElement[] {
@@ -509,7 +509,7 @@ export function ListsSidebar({
   // before clicking controls wired after mount.
   useEffect(() => {
     const aside = asideRef.current;
-    if (!aside) return;
+    if (!aside) return undefined;
     aside.setAttribute("data-lists-search-ready", "true");
     aside.setAttribute("data-lists-row-actions-ready", "true");
     return () => {
@@ -530,7 +530,7 @@ export function ListsSidebar({
 
   // Outside pointerdown and Escape dismiss; Escape returns focus to the kebab.
   useEffect(() => {
-    if (openMenuListId === null) return;
+    if (openMenuListId === null) return undefined;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
@@ -598,11 +598,12 @@ export function ListsSidebar({
     }
   }, [sidebar.filter]);
 
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
-    };
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     const id = snapshot.focusListId;

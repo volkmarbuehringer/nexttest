@@ -17,7 +17,7 @@ export function ListsExitingRow({ item }: { item: ListItem }) {
   const rowRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const node = rowRef.current;
-    if (!node) return;
+    if (!node) return undefined;
     const animation = playRowExit(node);
     return () => {
       animation?.cancel();

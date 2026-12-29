@@ -331,9 +331,9 @@ export const ListsItemRow = memo(function ListsItemRow({
   const registerExit = useListsExitRegistrar();
   const rowRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (!entering) return;
+    if (!entering) return undefined;
     const node = rowRef.current;
-    if (!node) return;
+    if (!node) return undefined;
     const animation = playRowEntrance(node);
     return () => {
       animation?.cancel();

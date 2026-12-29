@@ -103,7 +103,7 @@ export async function createServiceClientAction(
   }
 
   revalidateClientsService();
-  redirect(clientsServiceHref(gridState, { editing: created.id, flash: "created" }));
+  return redirect(clientsServiceHref(gridState, { editing: created.id, flash: "created" }));
 }
 
 export async function updateServiceClientAction(
@@ -116,7 +116,7 @@ export async function updateServiceClientAction(
   const id = parseClientId(formData.get("id"));
 
   if (id === null) {
-    redirect(clientsServiceHref(gridState, { flash: "invalid-id" }));
+    return redirect(clientsServiceHref(gridState, { flash: "invalid-id" }));
   }
 
   const parsed = validateClientUpdate(readClientFormInput(formData));
@@ -131,7 +131,7 @@ export async function updateServiceClientAction(
     current = await getClient(id);
   } catch (error) {
     if (error instanceof ClientsServiceError && error.status === 404) {
-      redirect(clientsServiceHref(gridState, { flash: "not-found" }));
+      return redirect(clientsServiceHref(gridState, { flash: "not-found" }));
     }
     console.error("Load client via service failed:", error);
     return { values: rawValues, fieldErrors: {}, formError: GENERIC_ERROR };
@@ -150,7 +150,7 @@ export async function updateServiceClientAction(
     await updateClient(id, input);
   } catch (error) {
     if (error instanceof ClientsServiceError && error.status === 404) {
-      redirect(clientsServiceHref(gridState, { flash: "not-found" }));
+      return redirect(clientsServiceHref(gridState, { flash: "not-found" }));
     }
     if (isDuplicateEmailError(error)) {
       return validationState(rawValues, {
@@ -162,7 +162,7 @@ export async function updateServiceClientAction(
   }
 
   revalidateClientsService();
-  redirect(clientsServiceHref(gridState, { editing: id, flash: "updated" }));
+  return redirect(clientsServiceHref(gridState, { editing: id, flash: "updated" }));
 }
 
 export async function deleteServiceClientAction(formData: FormData): Promise<void> {

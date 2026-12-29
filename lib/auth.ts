@@ -108,7 +108,7 @@ export async function destroySession(token: string): Promise<void> {
 
 /** Reads the session cookie from a Request (for route handlers, which are testable without Next's cookie store). */
 export function getSessionTokenFromRequest(request: Request): string | null {
-  const cookieHeader = request.headers.get("cookie");
+  const cookieHeader = request.headers.get("Cookie");
   if (!cookieHeader) {
     return null;
   }

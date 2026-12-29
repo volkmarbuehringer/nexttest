@@ -51,7 +51,7 @@ export function ListsMoreMenu({
   const registerExit = useListsExitRegistrar();
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
     menuRef.current?.focus({ preventScroll: true });
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;

@@ -157,7 +157,8 @@ There is no registration, password reset, or login rate limiting in this demo ap
 | `npm run dev` | Start the Next.js dev server |
 | `npm run build` | Production build (Turbopack) |
 | `npm start` | Serve the production build |
-| `npm run lint` | ESLint (`eslint-config-next`, core-web-vitals + TypeScript rules) |
+| `npm run lint` | Oxlint (`--max-warnings=0`, type-aware; config adapted from remix3test with custom rules in `scripts/oxlint-plugins/`) |
+| `npm run lint:fix` | Auto-fix Oxlint findings |
 | `npm run typecheck` | `tsc --noEmit` using TypeScript 7 (same as `npx tsc --noEmit`) |
 | `npm test` | `vitest run` against the PostgreSQL test database |
 
@@ -394,7 +395,7 @@ vitest.config.ts               Node env, aliases, seed + test DB env
 
 ## TypeScript 7
 
-`npx tsc` runs the native TypeScript **7.1.2** compiler. Because some tooling (typescript-eslint, Next's type checker) still imports the TypeScript 6 compiler API, the project follows the official side-by-side layout:
+`npx tsc` runs the native TypeScript **7.1.2** compiler. Because Next's type checker still imports the TypeScript 6 compiler API, the project follows the official side-by-side layout:
 
 - `@typescript/native` is an npm alias for `typescript@^7.1.2` and supplies the `tsc` binary.
 - `typescript` is an npm alias for `@typescript/typescript6@^6.0.2` and supplies the API plus `tsc6`.

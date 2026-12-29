@@ -81,8 +81,8 @@ Project-specific deltas and traps learned while building this app. Framework beh
 
 - `npx tsc --version` must report **7.x** (currently 7.1.2). `package.json` uses official side-by-side aliases:
   - `"@typescript/native": "npm:typescript@^7.1.2"` → provides the native `tsc` binary.
-  - `"typescript": "npm:@typescript/typescript6@^6.0.2"` → provides the compiler API + `tsc6` for typescript-eslint and Next's type checker.
-- Do not replace `typescript` with 7.x directly: `npm run lint` fails with `typescript-eslint does not support TS 7.0`. Keep both aliases.
+  - `"typescript": "npm:@typescript/typescript6@^6.0.2"` → provides the compiler API + `tsc6` for Next's type checker.
+- Do not replace `typescript` with 7.x directly: Next's type checker needs the TS 6 compiler API. Keep both aliases. Linting uses Oxlint (`oxlint` + `oxlint-tsgolint`) with `.oxlintrc.json` adapted from remix3test.
 - No `any`; use `unknown` + guards. `ValidationError` is shared from `lib/validation.ts`.
 
 ## Tests and database
@@ -114,7 +114,7 @@ Project-specific deltas and traps learned while building this app. Framework beh
 Run before calling work done:
 
 ```bash
-npm run lint          # eslint-config-next + TS rules
+npm run lint          # oxlint (type-aware, .oxlintrc.json)
 npx tsc --noEmit      # TypeScript 7 native compiler
 npm test              # 112 tests, 7 files (Postgres test DB + SEED_* env required)
 npm run build         # Turbopack build; not Vite (Vite is only Vitest's runner)

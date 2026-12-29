@@ -49,7 +49,7 @@ export async function loginAction(
   }
 
   revalidatePath("/", "layout");
-  redirect("/");
+  return redirect("/");
 }
 
 export async function logoutAction(): Promise<void> {

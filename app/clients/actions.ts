@@ -68,7 +68,7 @@ export async function createClientAction(
   }
 
   revalidateClients();
-  redirect(buildClientsHref(gridState, {}, { editing: created.id, flash: "created" }));
+  return redirect(buildClientsHref(gridState, {}, { editing: created.id, flash: "created" }));
 }
 
 export async function updateClientAction(
@@ -82,7 +82,7 @@ export async function updateClientAction(
   const id = parseClientId(formData.get("id"));
 
   if (id === null) {
-    redirect(buildClientsHref(gridState, {}, { flash: "invalid-id" }));
+    return redirect(buildClientsHref(gridState, {}, { flash: "invalid-id" }));
   }
 
   let updated: Client | null;
@@ -97,11 +97,11 @@ export async function updateClientAction(
   }
 
   if (!updated) {
-    redirect(buildClientsHref(gridState, {}, { flash: "not-found" }));
+    return redirect(buildClientsHref(gridState, {}, { flash: "not-found" }));
   }
 
   revalidateClients();
-  redirect(buildClientsHref(gridState, {}, { editing: updated.id, flash: "updated" }));
+  return redirect(buildClientsHref(gridState, {}, { editing: updated.id, flash: "updated" }));
 }
 
 export async function deleteClientAction(formData: FormData): Promise<void> {

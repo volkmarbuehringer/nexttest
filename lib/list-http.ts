@@ -34,11 +34,11 @@ export function scopeUserIdFor(user: AuthUser): number | undefined {
  * callers/tests) are allowed.
  */
 export function isSameOriginRequest(request: Request): boolean {
-  const fetchSite = request.headers.get("sec-fetch-site");
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
   if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
     return false;
   }
-  const origin = request.headers.get("origin");
+  const origin = request.headers.get("Origin");
   if (origin) {
     let originOrigin: string;
     try {
@@ -59,11 +59,11 @@ export function isSameOriginRequest(request: Request): boolean {
     // opened via 127.0.0.1 (while the server reports localhost) would fail the
     // strict origin comparison. Also accept the browser-visible host (proxy
     // forwarded headers first, then Host) as a same-origin match.
-    const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+    const host = request.headers.get("X-Forwarded-Host") ?? request.headers.get("Host");
     if (!host) {
       return false;
     }
-    const forwardedProto = request.headers.get("x-forwarded-proto");
+    const forwardedProto = request.headers.get("X-Forwarded-Proto");
     let protocol = forwardedProto;
     if (!protocol && requestOrigin) {
       try {

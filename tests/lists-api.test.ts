@@ -15,9 +15,9 @@ function jsonResponse(body: unknown, status = 200): Response {
 function stubFetch(
   handler: (url: string, init: RequestInit) => Response | Promise<Response>,
 ) {
-  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    return handler(String(input), init ?? {});
-  });
+  const fetchMock = vi.fn(
+    async (input: RequestInfo | URL, init?: RequestInit) => handler(String(input), init ?? {}),
+  );
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }

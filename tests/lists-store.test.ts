@@ -1395,7 +1395,7 @@ describe("ListsStore delete, undo notice and restore", () => {
     expect(urlChanges.at(-1)).toEqual({ href: "/lists?new=1", mode: "replace" });
     await flushAsync();
     snapshot = store.getSnapshot();
-    expect(snapshot.sidebar.entries.map((entry) => entry.id).sort()).toEqual([1, 2]);
+    expect(snapshot.sidebar.entries.map((entry) => entry.id).toSorted()).toEqual([1, 2]);
     expect(snapshot.sidebar.total).toBe(2);
     store.clearFocusRequest();
     expect(store.getSnapshot().focusListId).toBeNull();
@@ -1936,7 +1936,7 @@ describe("ListsStore bulk selection and actions", () => {
     expect(store.getSnapshot().selectedItemIds.size).toBe(1);
     store.toggleSelectAllVisible();
     snapshot = store.getSnapshot();
-    expect([...snapshot.selectedItemIds].sort()).toEqual(["a", "b", "c", "n1"]);
+    expect([...snapshot.selectedItemIds].toSorted()).toEqual(["a", "b", "c", "n1"]);
     expect(isListsDirty(snapshot)).toBe(false);
     store.toggleSelectAllVisible();
     expect(store.getSnapshot().selectedItemIds.size).toBe(0);
@@ -2592,7 +2592,7 @@ describe("ListsStore view-only controls", () => {
     const view = store.getSnapshot().view;
     expect(view.sort).toBe("manual");
     expect(view.reverse).toBe(false);
-    expect(view.shuffleOrder?.slice().sort()).toEqual(["a", "b", "c"]);
+    expect(view.shuffleOrder?.toSorted()).toEqual(["a", "b", "c"]);
     expect(store.getSnapshot().announcement).toBe(
       "Ansicht gemischt (nicht gespeichert)",
     );
@@ -2616,7 +2616,7 @@ describe("ListsStore view-only controls", () => {
     store.toggleSelectItem("a");
     store.setViewQuery("beta");
     store.toggleSelectAllVisible();
-    expect([...store.getSnapshot().selectedItemIds].sort()).toEqual(["a", "b"]);
+    expect([...store.getSnapshot().selectedItemIds].toSorted()).toEqual(["a", "b"]);
     store.toggleSelectAllVisible();
     expect([...store.getSnapshot().selectedItemIds]).toEqual(["a"]);
     store.toggleSelectAllVisible();

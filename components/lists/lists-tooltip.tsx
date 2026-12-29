@@ -70,9 +70,10 @@ const TooltipGroupContext = createContext<TooltipGroupState | null>(null);
 /** Keeps sibling trigger tooltips warm so swaps open instantly without a fade. */
 export function TooltipGroup({ children }: { children: ReactNode }) {
   const [group] = useState<TooltipGroupState>(createTooltipGroupState);
-  useEffect(() => {
-    return () => group.dispose();
-  }, [group]);
+  useEffect(
+    () => () => group.dispose(),
+    [group],
+  );
   return (
     <TooltipGroupContext.Provider value={group}>
       {children}
@@ -183,18 +184,19 @@ export function Tooltip({
     [positionPopup],
   );
 
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       clearOpenTimer();
       if (group && openRef.current) group.closed(token);
       const row = pinnedRowRef.current;
       if (row) row.removeAttribute("data-tooltip-open");
       pinnedRowRef.current = null;
-    };
-  }, [clearOpenTimer, group, token]);
+    },
+    [clearOpenTimer, group, token],
+  );
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
     positionPopup();
     const onViewportChange = () => positionPopup();
     window.addEventListener("resize", onViewportChange);
@@ -204,7 +206,7 @@ export function Tooltip({
       event.preventDefault();
       hide();
     };
-    const onPointerDown = (event: PointerEvent) => {
+    const onDocumentPointerDown = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (popupRef.current?.contains(target) || triggerRef.current?.contains(target)) {
@@ -213,12 +215,12 @@ export function Tooltip({
       hide();
     };
     document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("pointerdown", onDocumentPointerDown, true);
     return () => {
       window.removeEventListener("resize", onViewportChange);
       window.removeEventListener("scroll", onViewportChange, true);
       document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("pointerdown", onDocumentPointerDown, true);
     };
   }, [open, positionPopup, hide]);
 
