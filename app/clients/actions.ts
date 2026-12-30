@@ -5,11 +5,15 @@ import { redirect } from "next/navigation";
 import type { ClientFormState } from "@/lib/action-state";
 import { requireAdmin } from "@/lib/auth";
 import {
+  GENERIC_CLIENT_ACTION_ERROR,
+  parseDesiredStatus,
+  validationState,
+} from "@/lib/client-action-helpers";
+import {
   buildClientsHref,
   parseClientsGridStateFromFormData,
 } from "@/lib/client-params";
 import {
-  isClientStatus,
   isClientStatusActive,
   type ClientStatus,
 } from "@/lib/client-constants";
@@ -29,22 +33,8 @@ import {
 } from "@/lib/clients";
 import type { Client } from "@/lib/types";
 
-const GENERIC_ERROR = "Something went wrong. Please try again.";
-
 function revalidateClients(): void {
   revalidatePath("/clients");
-}
-
-function parseDesiredStatus(formData: FormData): ClientStatus | undefined {
-  const raw = formData.get("desired_status");
-  return isClientStatus(raw) ? raw : undefined;
-}
-
-function validationState(
-  rawValues: Record<string, string>,
-  fieldErrors: ClientFormState["fieldErrors"],
-): ClientFormState {
-  return { values: rawValues, fieldErrors, formError: null };
 }
 
 export async function createClientAction(
@@ -64,7 +54,7 @@ export async function createClientAction(
       return validationState(rawValues, error.fieldErrors);
     }
     console.error("Create client failed:", error);
-    return { values: rawValues, fieldErrors: {}, formError: GENERIC_ERROR };
+    return { values: rawValues, fieldErrors: {}, formError: GENERIC_CLIENT_ACTION_ERROR };
   }
 
   revalidateClients();
@@ -93,7 +83,7 @@ export async function updateClientAction(
       return validationState(rawValues, error.fieldErrors);
     }
     console.error("Update client failed:", error);
-    return { values: rawValues, fieldErrors: {}, formError: GENERIC_ERROR };
+    return { values: rawValues, fieldErrors: {}, formError: GENERIC_CLIENT_ACTION_ERROR };
   }
 
   if (!updated) {

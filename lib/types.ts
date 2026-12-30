@@ -2,7 +2,7 @@ export const TODO_FILTERS = ["all", "active", "completed"] as const;
 
 export type TodoFilter = (typeof TODO_FILTERS)[number];
 
-export const USER_ROLES = ["user", "admin"] as const;
+const USER_ROLES = ["user", "admin"] as const;
 
 export type UserRole = (typeof USER_ROLES)[number];
 

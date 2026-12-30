@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { cloneItemWithFreshId, normalizeListItems, toListItems } from "@/lib/list-json";
 import {
   buildListSearchPattern,
-  escapeLikePattern,
   parseLimitParam,
   parseListFilter,
   parseOffsetParam,
   parsePositiveListId,
   parseSidebarSort,
 } from "@/lib/list-params";
+import { escapeLikePattern } from "@/lib/sql";
 import {
   LIST_DESCRIPTION_MAX_LENGTH,
   LIST_ITEM_LABEL_MAX_LENGTH,

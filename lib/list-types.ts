@@ -1,4 +1,4 @@
-export const ITEM_PRIORITIES = ["low", "medium", "high"] as const;
+const ITEM_PRIORITIES = ["low", "medium", "high"] as const;
 
 export type ItemPriority = (typeof ITEM_PRIORITIES)[number];
 
@@ -76,9 +76,9 @@ export interface ListPatchInput {
   items?: ListItemInput[];
 }
 
-export type SidebarSort = "recent" | "name" | "count";
+const SIDEBAR_SORTS = ["recent", "name", "count"] as const;
 
-export const SIDEBAR_SORTS = ["recent", "name", "count"] as const;
+export type SidebarSort = (typeof SIDEBAR_SORTS)[number];
 
 export interface ListSummaryResult {
   data: ListSummary[];
@@ -104,9 +104,9 @@ export function toListState(row: ListRow): ListState {
 }
 
 export function isItemPriority(value: unknown): value is ItemPriority {
-  return value === "low" || value === "medium" || value === "high";
+  return typeof value === "string" && (ITEM_PRIORITIES as readonly string[]).includes(value);
 }
 
 export function isSidebarSort(value: unknown): value is SidebarSort {
-  return value === "recent" || value === "name" || value === "count";
+  return typeof value === "string" && (SIDEBAR_SORTS as readonly string[]).includes(value);
 }

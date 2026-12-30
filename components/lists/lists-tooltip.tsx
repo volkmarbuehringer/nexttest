@@ -14,7 +14,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-export const TOOLTIP_OPEN_DELAY_MS = 250;
+const TOOLTIP_OPEN_DELAY_MS = 250;
 const TOOLTIP_GROUP_TIMEOUT_MS = 400;
 
 interface TooltipGroupState {

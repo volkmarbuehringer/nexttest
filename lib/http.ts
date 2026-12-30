@@ -1,6 +1,6 @@
 import { ValidationError } from "@/lib/validation";
 
-export type JsonObject = Record<string, unknown>;
+type JsonObject = Record<string, unknown>;
 
 export type ParsedJsonBody = { ok: true; body: JsonObject } | { ok: false; error: string };
 

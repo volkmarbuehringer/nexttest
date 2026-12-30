@@ -18,6 +18,7 @@ import {
 } from "@/lib/client-validation";
 import { getPool } from "@/lib/db";
 import { ensureSchema } from "@/lib/schema";
+import { escapeLikePattern } from "@/lib/sql";
 import type { Client, ClientListResult } from "@/lib/types";
 import { ValidationError } from "@/lib/validation";
 
@@ -26,7 +27,6 @@ export type {
   ClientListResult,
 } from "@/lib/types";
 export type { ClientFormInput } from "@/lib/client-validation";
-export { ClientValidationError } from "@/lib/client-validation";
 
 type ClientRow = {
   id: number;
@@ -75,11 +75,6 @@ function toClient(row: ClientRow): Client {
     registered: Number(row.registered),
     deletedAt: row.deleted_at === null ? null : Number(row.deleted_at),
   };
-}
-
-/** Trim and escape LIKE wildcards so user text is matched literally. */
-function escapeLikePattern(value: string): string {
-  return value.replace(/[\\%_]/g, "\\$&");
 }
 
 function buildClientsWhere(options: {

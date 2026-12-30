@@ -18,7 +18,7 @@ export interface ClientsGridState {
   status: ClientStatusFilter | undefined;
 }
 
-export const DEFAULT_CLIENTS_GRID_STATE: ClientsGridState = {
+const DEFAULT_CLIENTS_GRID_STATE: ClientsGridState = {
   offset: 0,
   sort: "registered",
   order: "desc",
@@ -36,7 +36,7 @@ export function singleSearchParam(
   return typeof value === "string" ? value : undefined;
 }
 
-export function parseClientsOffset(raw: string | null | undefined): number {
+function parseClientsOffset(raw: string | null | undefined): number {
   if (raw === null || raw === undefined || raw.trim() === "") {
     return 0;
   }
@@ -44,19 +44,19 @@ export function parseClientsOffset(raw: string | null | undefined): number {
   return Number.isSafeInteger(value) && value > 0 ? value : 0;
 }
 
-export function parseClientsSort(raw: string | null | undefined): ClientSortColumn {
+function parseClientsSort(raw: string | null | undefined): ClientSortColumn {
   return isClientSortColumn(raw) ? raw : DEFAULT_CLIENTS_GRID_STATE.sort;
 }
 
-export function parseClientsOrder(raw: string | null | undefined): ClientSortDirection {
+function parseClientsOrder(raw: string | null | undefined): ClientSortDirection {
   return raw === "asc" || raw === "desc" ? raw : DEFAULT_CLIENTS_GRID_STATE.order;
 }
 
-export function parseClientsFilter(raw: string | null | undefined): string {
+function parseClientsFilter(raw: string | null | undefined): string {
   return raw?.trim() ?? "";
 }
 
-export function parseClientsStatusFilter(
+function parseClientsStatusFilter(
   raw: string | null | undefined,
 ): ClientStatusFilter | undefined {
   return (CLIENT_STATUS_FILTERS as readonly string[]).includes(raw ?? "")

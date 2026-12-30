@@ -5,6 +5,11 @@ import { redirect } from "next/navigation";
 import type { ClientFormState } from "@/lib/action-state";
 import { requireAdmin } from "@/lib/auth";
 import {
+  GENERIC_CLIENT_ACTION_ERROR,
+  parseDesiredStatus,
+  validationState,
+} from "@/lib/client-action-helpers";
+import {
   CLIENTS_SERVICE_PATH,
   buildClientsHrefForPath,
   parseClientsGridStateFromFormData,
@@ -12,7 +17,6 @@ import {
   type ClientsHrefExtras,
 } from "@/lib/client-params";
 import {
-  isClientStatus,
   isClientStatusActive,
   type ClientStatus,
 } from "@/lib/client-constants";
@@ -34,8 +38,6 @@ import {
   type ServiceClientInput,
 } from "@/lib/clients-service";
 
-const GENERIC_ERROR = "Something went wrong. Please try again.";
-
 function clientsServiceHref(
   state: ClientsGridState,
   extras: ClientsHrefExtras = {},
@@ -45,18 +47,6 @@ function clientsServiceHref(
 
 function revalidateClientsService(): void {
   revalidatePath(CLIENTS_SERVICE_PATH);
-}
-
-function parseDesiredStatus(formData: FormData): ClientStatus | undefined {
-  const raw = formData.get("desired_status");
-  return isClientStatus(raw) ? raw : undefined;
-}
-
-function validationState(
-  rawValues: Record<string, string>,
-  fieldErrors: ClientFormState["fieldErrors"],
-): ClientFormState {
-  return { values: rawValues, fieldErrors, formError: null };
 }
 
 function isDuplicateEmailError(error: unknown): boolean {
@@ -99,7 +89,7 @@ export async function createServiceClientAction(
       });
     }
     console.error("Create client via service failed:", error);
-    return { values: rawValues, fieldErrors: {}, formError: GENERIC_ERROR };
+    return { values: rawValues, fieldErrors: {}, formError: GENERIC_CLIENT_ACTION_ERROR };
   }
 
   revalidateClientsService();
@@ -134,7 +124,7 @@ export async function updateServiceClientAction(
       return redirect(clientsServiceHref(gridState, { flash: "not-found" }));
     }
     console.error("Load client via service failed:", error);
-    return { values: rawValues, fieldErrors: {}, formError: GENERIC_ERROR };
+    return { values: rawValues, fieldErrors: {}, formError: GENERIC_CLIENT_ACTION_ERROR };
   }
 
   const data = parsed.value;
@@ -158,7 +148,7 @@ export async function updateServiceClientAction(
       });
     }
     console.error("Update client via service failed:", error);
-    return { values: rawValues, fieldErrors: {}, formError: GENERIC_ERROR };
+    return { values: rawValues, fieldErrors: {}, formError: GENERIC_CLIENT_ACTION_ERROR };
   }
 
   revalidateClientsService();

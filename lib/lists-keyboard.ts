@@ -1,5 +1,3 @@
-export type KeyboardListItem = { id: string; label: string; done?: boolean };
-
 /**
  * Pure reorder of an array element from `from` to `to`. Returns the same
  * reference when the move is a no-op (out of bounds or from === to).

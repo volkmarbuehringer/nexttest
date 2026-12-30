@@ -10,11 +10,11 @@ import {
   parseSidebarSort,
 } from "@/lib/list-params";
 
-export const LISTS_PATH = "/lists";
+const LISTS_PATH = "/lists";
 export const LISTS_DEFAULT_PAGE_SIZE = 15;
-export const LISTS_MIN_PAGE_SIZE = 5;
-export const LISTS_MAX_PAGE_SIZE = 100;
-export const LISTS_IDS_MAX = 100;
+const LISTS_MIN_PAGE_SIZE = 5;
+const LISTS_MAX_PAGE_SIZE = 100;
+const LISTS_IDS_MAX = 100;
 export const LISTS_SIDEBAR_UNDO_WINDOW_MS = 5000;
 
 /** Sidebar page-size URL value: a whole 5..100 or "all" (capped at 100). */

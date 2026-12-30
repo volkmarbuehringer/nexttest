@@ -97,7 +97,7 @@ export interface ListsItemEditDraft extends ItemEdit {
 
 export type TargetPickerPurpose = "copy" | "move" | "insert";
 
-export interface ListsTargetPickerState {
+interface ListsTargetPickerState {
   purpose: TargetPickerPurpose;
   itemIds: string[];
 }
@@ -122,7 +122,7 @@ function defaultView(): ListsViewState {
   };
 }
 
-export type ListsConfirmAction =
+type ListsConfirmAction =
   | { kind: "clearAll" }
   | { kind: "copyInto"; targetId: number; targetName: string }
   | {
@@ -134,7 +134,7 @@ export type ListsConfirmAction =
       count: number;
     };
 
-export interface ListsConfirmDialog {
+interface ListsConfirmDialog {
   title: string;
   message: string;
   confirmLabel: string;

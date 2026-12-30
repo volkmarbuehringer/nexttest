@@ -17,8 +17,8 @@ import { getListSummaries } from "@/lib/lists";
 import { toListState, type ListRow } from "@/lib/list-types";
 import type { AuthUser } from "@/lib/types";
 
-export const AUTH_REQUIRED_ERROR = "Authentication required.";
-export const ORIGIN_REJECTED_ERROR = "Cross-origin request rejected.";
+const AUTH_REQUIRED_ERROR = "Authentication required.";
+const ORIGIN_REJECTED_ERROR = "Cross-origin request rejected.";
 export const INVALID_ID_ERROR = "Invalid list ID.";
 export const LIST_NOT_FOUND_ERROR = "List not found.";
 
@@ -33,7 +33,7 @@ export function scopeUserIdFor(user: AuthUser): number | undefined {
  * Origin/Sec-Fetch-Site guard. Requests without browser headers (server-side
  * callers/tests) are allowed.
  */
-export function isSameOriginRequest(request: Request): boolean {
+function isSameOriginRequest(request: Request): boolean {
   const fetchSite = request.headers.get("Sec-Fetch-Site");
   if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
     return false;

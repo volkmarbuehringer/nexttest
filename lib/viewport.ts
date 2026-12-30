@@ -1,6 +1,6 @@
 export const VIEWPORT_COOKIE_NAME = "todo_viewport";
 
-export const VIEWPORT_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
+const VIEWPORT_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
 /**
  * Tiny synchronous bootstrap for the clients page: remembers whether the

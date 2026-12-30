@@ -3,10 +3,10 @@
 import type { ItemPriority, ListItem } from "@/lib/list-types";
 import { dueBadge, priorityLabel } from "@/lib/lists-state";
 
-export const META_BADGE_CLASS =
+const META_BADGE_CLASS =
   "inline-flex items-center rounded-full border px-2 py-0.5 text-xs leading-normal whitespace-nowrap";
 
-export function priorityBadgeClass(priority: ItemPriority): string {
+function priorityBadgeClass(priority: ItemPriority): string {
   if (priority === "high") return "border-danger bg-danger-surface text-danger";
   if (priority === "medium") return "border-warning bg-warning-surface text-warning";
   return "border-border bg-surface-muted text-muted";

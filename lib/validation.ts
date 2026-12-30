@@ -35,7 +35,7 @@ export function normalizeTitle(value: unknown): string {
  * Accepts a positive PostgreSQL INTEGER id as a number or decimal string.
  * Returns null for anything else so callers can respond gracefully.
  */
-export function parseTodoId(value: unknown): number | null {
+export function parsePositiveIntegerId(value: unknown): number | null {
   if (typeof value === "number") {
     return Number.isInteger(value) && value >= 1 && value <= MAX_TODO_ID ? value : null;
   }
@@ -50,6 +50,10 @@ export function parseTodoId(value: unknown): number | null {
 
   const id = Number(trimmed);
   return Number.isSafeInteger(id) && id >= 1 && id <= MAX_TODO_ID ? id : null;
+}
+
+export function parseTodoId(value: unknown): number | null {
+  return parsePositiveIntegerId(value);
 }
 
 /** Trims and lowercases an email address, returning null when it is not plausible. */

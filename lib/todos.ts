@@ -10,7 +10,7 @@ import {
 } from "@/lib/validation";
 
 export type { Todo, TodoCounts, TodoFilter, UpdateTodoPatch } from "@/lib/types";
-export { MAX_TITLE_LENGTH, ValidationError } from "@/lib/validation";
+export { ValidationError } from "@/lib/validation";
 
 type TodoRow = {
   id: number;

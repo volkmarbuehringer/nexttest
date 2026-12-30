@@ -7,14 +7,14 @@
 export const ROW_ENTRANCE_DURATION_MS = 140;
 export const ROW_EXIT_DURATION_MS = 160;
 
-export type RowEntranceConfig = {
+type RowEntranceConfig = {
   opacity: number;
   transform: string;
   duration: number;
   easing: string;
 };
 
-export type RowExitConfig = {
+type RowExitConfig = {
   opacity: number;
   height: string;
   paddingTop: string;
@@ -24,14 +24,14 @@ export type RowExitConfig = {
   easing: string;
 };
 
-export const ROW_ENTRANCE_CONFIG: RowEntranceConfig = {
+const ROW_ENTRANCE_CONFIG: RowEntranceConfig = {
   opacity: 0,
   transform: "translateY(4px)",
   duration: ROW_ENTRANCE_DURATION_MS,
   easing: "ease-out",
 };
 
-export const ROW_EXIT_CONFIG: RowExitConfig = {
+const ROW_EXIT_CONFIG: RowExitConfig = {
   opacity: 0,
   height: "0px",
   paddingTop: "0px",

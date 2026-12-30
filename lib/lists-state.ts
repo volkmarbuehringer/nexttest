@@ -11,20 +11,7 @@ export function isNestedListItem(
   return item?.kind === "list";
 }
 
-export interface ListInitialState {
-  id: number;
-  title: string;
-  description: string;
-  items: ListItem[];
-  updated_at: number;
-}
-
 export type UndoKind = "delete" | "clear" | "clearDone" | "deleteSelected" | "bulkDone" | "bulkOpen";
-
-export interface ListConflictState {
-  show: boolean;
-  serverState: ListInitialState | null;
-}
 
 export function priorityLabel(p: ItemPriority): string {
   return p === "high" ? "Hoch" : p === "medium" ? "Mittel" : "Niedrig";

@@ -10,9 +10,9 @@ import {
   type ClientRole,
   type ClientStatus,
 } from "@/lib/client-constants";
-import { MAX_TODO_ID, ValidationError } from "@/lib/validation";
+import { parsePositiveIntegerId, ValidationError } from "@/lib/validation";
 
-export const CLIENT_FORM_FIELDS = ["name", "email", "role", "status", "registered"] as const;
+const CLIENT_FORM_FIELDS = ["name", "email", "role", "status", "registered"] as const;
 
 export type ClientFormField = (typeof CLIENT_FORM_FIELDS)[number];
 
@@ -66,19 +66,7 @@ export const CLIENT_VALIDATION_MESSAGES = {
 
 /** Accepts a positive PostgreSQL INTEGER id, mirroring the todo id rules. */
 export function parseClientId(value: unknown): number | null {
-  if (typeof value === "number") {
-    return Number.isInteger(value) && value >= 1 && value <= MAX_TODO_ID ? value : null;
-  }
-  if (typeof value !== "string") {
-    return null;
-  }
-
-  const trimmed = value.trim();
-  if (!/^[1-9]\d*$/.test(trimmed)) {
-    return null;
-  }
-  const id = Number(trimmed);
-  return Number.isSafeInteger(id) && id >= 1 && id <= MAX_TODO_ID ? id : null;
+  return parsePositiveIntegerId(value);
 }
 
 /** Parses a strict `YYYY-MM-DD` date as UTC midnight; rejects rollovers like 2026-02-30. */

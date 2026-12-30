@@ -20,7 +20,7 @@ function itemMenuTrigger(id: string): HTMLElement | null {
 }
 
 /** Focus the new-item composer as the last-resort focus fallback. */
-export function focusNewItem(): void {
+function focusNewItem(): void {
   document
     .querySelector<HTMLTextAreaElement>('textarea[placeholder="Neues Element eingeben…"]')
     ?.focus();
@@ -62,7 +62,7 @@ export function focusItemTrigger(id: string | null): void {
 }
 
 /** Restore focus to a nested row's kebab trigger (after a nested move/delete). */
-export function focusNestedTrigger(id: string | null): void {
+function focusNestedTrigger(id: string | null): void {
   window.setTimeout(() => {
     if (id) {
       const escaped = escapeCssId(id);
@@ -79,7 +79,7 @@ export function focusNestedTrigger(id: string | null): void {
 }
 
 /** Re-focus the same move button in the moved top-level row. */
-export function focusItemAction(id: string, label: "Nach oben" | "Nach unten"): void {
+function focusItemAction(id: string, label: "Nach oben" | "Nach unten"): void {
   window.setTimeout(() => {
     const escaped = escapeCssId(id);
     const row = document.querySelector<HTMLElement>(`[data-item-id="${escaped}"]`);
