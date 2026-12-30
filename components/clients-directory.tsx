@@ -54,7 +54,7 @@ export async function ClientsDirectory({ searchParams }: ClientsDirectoryProps) 
   const creatingParam = singleSearchParam(params, "creating") === "true";
   const undoId = parseClientId(singleSearchParam(params, "undo"));
 
-  const [list, editRow, undoRow] = await Promise.all([
+  const [initialList, editRow, undoRow] = await Promise.all([
     listClients({
       offset: gridState.offset,
       pageSize,
@@ -66,6 +66,24 @@ export async function ClientsDirectory({ searchParams }: ClientsDirectoryProps) 
     editingId ? getClientById(editingId) : Promise.resolve(null),
     undoId ? getClientById(undoId, { includeDeleted: true }) : Promise.resolve(null),
   ]);
+
+  let list = initialList;
+  let effectiveOffset = gridState.offset;
+  if (list.rows.length === 0 && list.total > 0 && effectiveOffset > 0) {
+    const lastOffset = Math.max(0, Math.floor((list.total - 1) / pageSize) * pageSize);
+    if (lastOffset !== effectiveOffset) {
+      effectiveOffset = lastOffset;
+      list = await listClients({
+        offset: effectiveOffset,
+        pageSize,
+        sort: gridState.sort,
+        order: gridState.order,
+        filter: gridState.filter,
+        ...(gridState.status ? { status: gridState.status } : {}),
+      });
+    }
+  }
+  const effectiveGridState = { ...gridState, offset: effectiveOffset };
 
   const creating = creatingParam && !editRow;
   const hasPanel = Boolean(editRow || creating);
@@ -98,10 +116,10 @@ export async function ClientsDirectory({ searchParams }: ClientsDirectoryProps) 
         <ClientsGrid
           rows={list.rows}
           total={list.total}
-          offset={gridState.offset}
+          offset={effectiveGridState.offset}
           pageSize={pageSize}
           hasMore={list.hasMore}
-          state={gridState}
+          state={effectiveGridState}
           editingId={editRow?.id ?? null}
           creating={creating}
           pendingUndo={pendingUndo}
@@ -114,16 +132,16 @@ export async function ClientsDirectory({ searchParams }: ClientsDirectoryProps) 
                 key={`client-edit-${editRow.id}`}
                 mode="edit"
                 row={editRow}
-                gridState={gridState}
-                cancelHref={buildClientsHref(gridState)}
+                gridState={effectiveGridState}
+                cancelHref={buildClientsHref(effectiveGridState)}
                 defaultRegistered={todayUtc}
               />
             ) : (
               <ClientFormPanel
                 key="client-create"
                 mode="create"
-                gridState={gridState}
-                cancelHref={buildClientsHref(gridState)}
+                gridState={effectiveGridState}
+                cancelHref={buildClientsHref(effectiveGridState)}
                 defaultRegistered={todayUtc}
               />
             )}

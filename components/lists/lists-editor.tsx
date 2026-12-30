@@ -162,6 +162,10 @@ export function ListsEditor({
       exitTimers.clear();
       for (const timer of enteringTimers.values()) window.clearTimeout(timer);
       enteringTimers.clear();
+      // <Activity> hides routes without unmounting them; clear transient
+      // animation state so rows do not stay as stuck ghosts when shown again.
+      setExiting([]);
+      setEnteringIds(new Set());
     };
   }, []);
 
@@ -229,6 +233,29 @@ export function ListsEditor({
       )
       ?.focus();
   }, [openItemMenuId]);
+
+  const editDraftId = snapshot.editDraft?.id ?? null;
+  const previousEditIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = previousEditIdRef.current;
+    previousEditIdRef.current = editDraftId;
+    if (previous === null || editDraftId !== null) return;
+    focusRow(previous);
+  }, [editDraftId]);
+
+  const previousNestedEditIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = previousNestedEditIdRef.current;
+    previousNestedEditIdRef.current = snapshot.editingNestedId;
+    if (previous === null || snapshot.editingNestedId !== null) return;
+    requestAnimationFrame(() => {
+      const escaped = escapeCssId(previous);
+      const row = document.querySelector<HTMLElement>(`[data-nested-item="${escaped}"]`);
+      const target =
+        row?.querySelector<HTMLElement>('input[type="checkbox"], button, [tabindex]') ?? row;
+      target?.focus();
+    });
+  }, [snapshot.editingNestedId]);
 
   if (snapshot.loadingList) {
     return (
@@ -620,7 +647,7 @@ export function ListsEditor({
                   : "Titel der Liste…"
               }
               maxLength={200}
-              className="lists-title-input w-full rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-2xl font-semibold tracking-tight outline-none transition-colors hover:border-border focus:border-accent sm:text-3xl"
+              className="lists-title-input w-full rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-2xl font-semibold tracking-tight transition-colors hover:border-border focus:border-accent sm:text-3xl"
             />
           </h1>
         </div>
@@ -894,7 +921,7 @@ export function ListsEditor({
                 onChange={(event) => store.setDescription(event.target.value)}
                 onBlur={() => store.blurEditorField()}
                 placeholder="Beschreibung für diese Liste eingeben…"
-                className="min-h-16 w-full resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-accent"
+                className="min-h-16 w-full resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm transition-colors focus:border-accent"
               />
             </>
           ) : (
@@ -917,8 +944,10 @@ export function ListsEditor({
             wrap="soft"
             maxLength={2000}
             value={snapshot.newItemLabel}
+            disabled={snapshot.transferBusy}
             onChange={(event) => store.setNewItemLabel(event.target.value)}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
                 handleAddItem();
@@ -926,12 +955,13 @@ export function ListsEditor({
             }}
             placeholder="Neues Element eingeben…"
             aria-label="Neues Element"
-            className="lists-add-item-input min-h-10 min-w-0 flex-[1_1_220px] resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted focus:border-accent"
+            className="lists-add-item-input min-h-10 min-w-0 flex-[1_1_220px] resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm transition-colors placeholder:text-muted focus:border-accent"
           />
           <button
             type="button"
             onClick={handleAddItem}
-            className="lists-add-item-button inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
+            disabled={snapshot.transferBusy}
+            className="lists-add-item-button inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             + Element hinzufügen
           </button>
@@ -1104,7 +1134,7 @@ export function ListsEditor({
                   placeholder="Elemente durchsuchen…"
                   maxLength={200}
                   aria-label="Elemente durchsuchen"
-                  className="min-h-9 min-w-0 flex-[1_1_180px] rounded-lg border border-border bg-background px-3 text-sm outline-none transition-colors focus:border-accent"
+                  className="min-h-9 min-w-0 flex-[1_1_180px] rounded-lg border border-border bg-background px-3 text-sm transition-colors focus:border-accent"
                 />
                 <select
                   aria-label="Sortieren"
@@ -1113,7 +1143,7 @@ export function ListsEditor({
                     store.setSortMode(event.target.value as SortMode)
                   }
                   title="Ansicht sortieren (nicht gespeichert)"
-                  className="min-h-9 rounded-lg border border-border bg-background px-2 text-xs outline-none transition-colors focus:border-accent"
+                  className="min-h-9 rounded-lg border border-border bg-background px-2 text-xs transition-colors focus:border-accent"
                 >
                   {(["manual", "az", "done", "due", "updated"] as const).map((mode) => (
                     <option key={mode} value={mode}>

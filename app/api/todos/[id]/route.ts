@@ -1,5 +1,6 @@
 import { getUserFromRequest } from "@/lib/auth";
 import { AUTH_REQUIRED_ERROR, apiErrorResponse, jsonError, readJsonObject } from "@/lib/http";
+import { isSameOriginRequest, ORIGIN_REJECTED_ERROR } from "@/lib/list-http";
 import { deleteTodo, getTodo, updateTodo } from "@/lib/todos";
 import type { UpdateTodoPatch } from "@/lib/types";
 import { parseTodoId } from "@/lib/validation";
@@ -39,6 +40,9 @@ export async function PATCH(request: Request, context: RouteContext): Promise<Re
     const user = await getUserFromRequest(request);
     if (!user) {
       return jsonError(AUTH_REQUIRED_ERROR, 401);
+    }
+    if (!isSameOriginRequest(request)) {
+      return jsonError(ORIGIN_REJECTED_ERROR, 403);
     }
 
     const { id } = await context.params;
@@ -85,6 +89,9 @@ export async function DELETE(request: Request, context: RouteContext): Promise<R
     const user = await getUserFromRequest(request);
     if (!user) {
       return jsonError(AUTH_REQUIRED_ERROR, 401);
+    }
+    if (!isSameOriginRequest(request)) {
+      return jsonError(ORIGIN_REJECTED_ERROR, 403);
     }
 
     const { id } = await context.params;

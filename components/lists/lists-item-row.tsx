@@ -55,7 +55,7 @@ interface ListsItemRowProps {
 }
 
 const META_FIELD_CLASS =
-  "rounded-lg border border-border bg-background px-2 py-1 text-xs outline-none transition-colors focus:border-accent";
+  "rounded-lg border border-border bg-background px-2 py-1 text-xs transition-colors focus:border-accent";
 
 function ListsItemEditForm({
   store,
@@ -87,6 +87,7 @@ function ListsItemEditForm({
     store.setEditTags(replaceCurrentTag(draft.tags, tag));
     setTagQuery("");
     setHighlight(-1);
+    setTagsOpen(false);
   };
 
   return (
@@ -96,6 +97,7 @@ function ListsItemEditForm({
         value={draft.label}
         onChange={(event) => store.setEditLabel(event.target.value)}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
           if (event.key === "Escape") {
             event.preventDefault();
             store.cancelEdit();
@@ -139,6 +141,11 @@ function ListsItemEditForm({
             aria-autocomplete="list"
             aria-expanded={showSuggestions}
             aria-controls={showSuggestions ? listboxId : undefined}
+            aria-activedescendant={
+              showSuggestions && highlight >= 0
+                ? `${listboxId}-option-${highlight}`
+                : undefined
+            }
             placeholder="Tags, kommagetrennt"
             value={draft.tags}
             onFocus={() => setTagsOpen(true)}
@@ -155,6 +162,7 @@ function ListsItemEditForm({
               setHighlight(-1);
             }}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
               if (event.key === "Escape") {
                 if (tagsOpen) {
                   event.preventDefault();
@@ -204,6 +212,7 @@ function ListsItemEditForm({
               {suggestions.map((tag, index) => (
                 <button
                   key={tag}
+                  id={`${listboxId}-option-${index}`}
                   type="button"
                   role="option"
                   aria-selected={index === highlight}
@@ -340,6 +349,7 @@ export const ListsItemRow = memo(function ListsItemRow({
     };
   }, [entering]);
   const nestedList = isNestedListItem(item);
+  const itemLabel = item.label || UNTITLED_LIST_LABEL;
   const menuOpen = !editDraft && openItemMenuId === item.id;
   const interactionClass = `${grabbed ? "ring-2 ring-accent" : ""} ${
     dragging ? "opacity-40" : ""
@@ -356,7 +366,11 @@ export const ListsItemRow = memo(function ListsItemRow({
       data-select-item={item.id}
       checked={selected}
       onChange={() => store.toggleSelectItem(item.id)}
-      aria-label={selected ? "Element von der Auswahl entfernen" : "Element auswählen"}
+      aria-label={
+        selected
+          ? `${itemLabel} von der Auswahl entfernen`
+          : `${itemLabel} auswählen`
+      }
       title={selected ? "Element von der Auswahl entfernen" : "Element auswählen"}
       className="lists-select-checkbox mt-3 shrink-0"
     />
@@ -609,7 +623,9 @@ export const ListsItemRow = memo(function ListsItemRow({
         data-done-item={item.id}
         checked={done}
         onChange={() => store.toggleItem(item.id)}
-        aria-label={done ? "Als offen markieren" : "Als erledigt markieren"}
+        aria-label={
+          done ? `${itemLabel} als offen markieren` : `${itemLabel} als erledigt markieren`
+        }
         title={done ? "Als offen markieren" : "Als erledigt markieren"}
         className="lists-done-checkbox mt-3 shrink-0"
       />

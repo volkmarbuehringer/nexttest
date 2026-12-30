@@ -11,6 +11,17 @@ import {
 
 type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
+const MAX_LIST_ITEMS_TOTAL = 1_000;
+const MAX_ITEM_IDS = 100;
+const MAX_ITEM_ID_LENGTH = 200;
+const MAX_ITEM_TAG_COUNT = 50;
+const MAX_ITEM_TAG_LENGTH = 100;
+const MAX_ITEM_DUE_LENGTH = 64;
+
+interface ParseItemBudget {
+  count: number;
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -38,6 +49,7 @@ function readOptionalText(
 function parseItemAtDepth(
   raw: unknown,
   depth: number,
+  budget: ParseItemBudget,
 ): ParseResult<ListItemInput> {
   if (depth > MAX_LIST_NESTING_DEPTH) {
     return { ok: false, error: "List nesting is too deep." };
@@ -45,9 +57,19 @@ function parseItemAtDepth(
   if (!isPlainObject(raw)) {
     return { ok: false, error: "Each item must be an object." };
   }
+  budget.count += 1;
+  if (budget.count > MAX_LIST_ITEMS_TOTAL) {
+    return { ok: false, error: `List cannot have more than ${MAX_LIST_ITEMS_TOTAL} items.` };
+  }
 
   if (raw.id !== undefined && typeof raw.id !== "string") {
     return { ok: false, error: "Item id must be a string." };
+  }
+  if (typeof raw.id === "string" && raw.id.length > MAX_ITEM_ID_LENGTH) {
+    return {
+      ok: false,
+      error: `Item id must be ${MAX_ITEM_ID_LENGTH} characters or fewer.`,
+    };
   }
   if (typeof raw.label !== "string") {
     return { ok: false, error: "Item label must be a string." };
@@ -70,6 +92,12 @@ function parseItemAtDepth(
   if (raw.due !== undefined && typeof raw.due !== "string") {
     return { ok: false, error: "Item due must be a string." };
   }
+  if (typeof raw.due === "string" && raw.due.length > MAX_ITEM_DUE_LENGTH) {
+    return {
+      ok: false,
+      error: `Item due must be ${MAX_ITEM_DUE_LENGTH} characters or fewer.`,
+    };
+  }
   if (raw.updatedAt !== undefined) {
     if (
       typeof raw.updatedAt !== "number" ||
@@ -86,6 +114,18 @@ function parseItemAtDepth(
     ) {
       return { ok: false, error: "Item tags must be an array of strings." };
     }
+    if (raw.tags.length > MAX_ITEM_TAG_COUNT) {
+      return {
+        ok: false,
+        error: `Item cannot have more than ${MAX_ITEM_TAG_COUNT} tags.`,
+      };
+    }
+    if (raw.tags.some((tag) => tag.length > MAX_ITEM_TAG_LENGTH)) {
+      return {
+        ok: false,
+        error: `Item tags must be ${MAX_ITEM_TAG_LENGTH} characters or fewer.`,
+      };
+    }
     tags = raw.tags;
   }
 
@@ -96,7 +136,7 @@ function parseItemAtDepth(
     }
     const parsedItems: ListItemInput[] = [];
     for (const child of raw.items) {
-      const parsed = parseItemAtDepth(child, depth + 1);
+      const parsed = parseItemAtDepth(child, depth + 1, budget);
       if (!parsed.ok) {
         return parsed;
       }
@@ -123,9 +163,10 @@ export function parseListItemsInput(raw: unknown): ParseResult<ListItemInput[]> 
   if (!Array.isArray(raw)) {
     return { ok: false, error: "Items must be an array." };
   }
+  const budget: ParseItemBudget = { count: 0 };
   const items: ListItemInput[] = [];
   for (const entry of raw) {
-    const parsed = parseItemAtDepth(entry, 0);
+    const parsed = parseItemAtDepth(entry, 0, budget);
     if (!parsed.ok) {
       return parsed;
     }
@@ -244,6 +285,9 @@ export function parseItemIdsField(value: unknown): ParseResult<string[]> {
   }
   if (value.length === 0) {
     return { ok: false, error: "At least one item is required." };
+  }
+  if (value.length > MAX_ITEM_IDS) {
+    return { ok: false, error: `At most ${MAX_ITEM_IDS} item IDs are allowed.` };
   }
   return { ok: true, value };
 }

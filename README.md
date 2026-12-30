@@ -135,12 +135,12 @@ npm start
 - **Passwords:** `node:crypto` scrypt (`N=16384, r=8, p=1`, 16-byte random salt, 64-byte key), stored as `scrypt$N$r$p$saltHex$hashHex`; verified with `timingSafeEqual`.
 - **Sessions:** 256-bit random token in an `HttpOnly`, `SameSite=Lax`, `Path=/` cookie named `todo_session`, valid for 7 days. Only the SHA-256 hash of the token is stored in `sessions`. Logout deletes the database session and clears the cookie.
 - **Cookie security:** `AUTH_COOKIE_SECURE=true|false` overrides; otherwise Secure is on in production and off in development. Use `true` behind HTTPS.
-- **Page gate:** `proxy.ts` redirects requests to `/`, `/admin`, `/clients`, and `/clients-service` to `/login` when the session cookie is absent (fast check only). Real validation happens on the server via `getCurrentUser` / `requireUser` / `requireAdmin`.
+- **Page gate:** `proxy.ts` redirects requests to `/`, `/admin`, `/clients`, `/clients-service`, and `/lists` to `/login` when the session cookie is absent (fast check only). Real validation happens on the server via `getCurrentUser` / `requireUser` / `requireAdmin`.
 - **Authorization:** every todo query in `lib/todos.ts` requires `userId` and filters by `user_id`, so one account cannot read or mutate another's todos (API returns `404` for another user's todo id). `/admin`, `/clients`, and `/clients-service` require the `admin` role (`requireAdmin`); regular users are redirected to `/`.
 - **Login errors:** generic `Invalid email or password.` for both unknown email and wrong password; unknown emails still pay one scrypt hash to reduce timing differences.
 - **API:** every `/api/todos` endpoint requires the session cookie and returns `401 { "error": "Authentication required." }` otherwise.
 
-There is no registration, password reset, or login rate limiting in this demo app.
+There is no registration or password reset. Failed logins are limited in-process to 20 attempts per 15 minutes per email/IP; for multi-instance deployments add rate limiting at the reverse proxy as well.
 
 ## Theme (light / dark)
 
@@ -194,7 +194,7 @@ There is no registration, password reset, or login rate limiting in this demo ap
 - `tests/lists-store.test.ts` — client workspace store with a fake API, fake timers and fake sessionStorage: autosave debounce/fast saves, single in-flight save, drift rebase, conflict reload/overwrite, metadata edit drafts, nested list operations, target picker debounce/abort, insert-list, bulk selection/actions, copy/move/merge/duplicate transfers, row menu state, visible-order stepping, single-item move, drafts, create, navigation, sidebar queries, delete/undo/restore, rename, keepalive, popstate and server-state adoption
 - `tests/lists-page.test.ts` — server `/lists` loader against PostgreSQL: ownership scope, default-open, sizing/paging/filter/sort, ids selection, undo notice lookup
 
-The test database comes from `TEST_DATABASE_URL` (or `<DATABASE_URL database>_test`); its name must contain `test` or the runner refuses to use it. `tests/global-setup.ts` creates the test database through the `postgres` maintenance database if missing and drops `lists, clients, todos, sessions, users` before each run, so schema creation and seed-account hashing are exercised from scratch. `SEED_*` variables from `.env.local` are passed to the test workers. Each test truncates `todos` and `sessions` (`RESTART IDENTITY`) while keeping the two seed users; client tests truncate `clients`; list tests truncate `lists`. The suite currently has 333 tests across 16 files.
+The test database comes from `TEST_DATABASE_URL` (or `<DATABASE_URL database>_test`); its name must contain `test` or the runner refuses to use it. `tests/global-setup.ts` creates the test database through the `postgres` maintenance database if missing and drops `lists, clients, todos, sessions, users` before each run, so schema creation and seed-account hashing are exercised from scratch. `SEED_*` variables from `.env.local` are passed to the test workers. Each test truncates `todos` and `sessions` (`RESTART IDENTITY`) while keeping the two seed users; client tests truncate `clients`; list tests truncate `lists`. The suite currently has 362 tests across 17 files.
 
 ## REST API
 

@@ -61,6 +61,10 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   if (![N, r, p].every((value) => Number.isInteger(value) && value > 0)) {
     return false;
   }
+  // Clamp stored parameters so a malformed hash cannot request huge memory.
+  if (N > 1_048_576 || r > 32 || p > 32) {
+    return false;
+  }
   if (!/^[0-9a-f]+$/i.test(saltHex) || !/^[0-9a-f]+$/i.test(hashHex)) {
     return false;
   }

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   GENERIC_ACTION_ERROR,
@@ -9,8 +10,13 @@ import {
   type LoginState,
 } from "@/lib/action-state";
 import { authenticateUser, endSession, requireUser, startSession } from "@/lib/auth";
+import {
+  checkLoginAttemptAllowed,
+  clearLoginFailures,
+  recordLoginFailure,
+} from "@/lib/login-rate-limit";
 import { clearCompleted, createTodo, deleteTodo, updateTodo } from "@/lib/todos";
-import { parseTodoId, ValidationError } from "@/lib/validation";
+import { normalizeEmail, parseTodoId, ValidationError } from "@/lib/validation";
 
 const INVALID_ID_ERROR = "Invalid todo id.";
 const NOT_FOUND_ERROR = "Todo not found. It may have been deleted.";
@@ -41,11 +47,25 @@ export async function loginAction(
     return { error: "Email and password are required.", email };
   }
 
+  const headerStore = await headers();
+  const forwardedFor = headerStore.get("x-forwarded-for") ?? "";
+  const ip =
+    forwardedFor.split(",")[0]?.trim() || headerStore.get("x-real-ip")?.trim() || "local";
+  const emailKey = `email:${normalizeEmail(email) ?? email.trim().toLowerCase()}`;
+  const ipKey = `ip:${ip}`;
+  if (!checkLoginAttemptAllowed(emailKey).allowed || !checkLoginAttemptAllowed(ipKey).allowed) {
+    return { error: "Too many login attempts. Please try again later.", email };
+  }
+
   try {
     const user = await authenticateUser(email, password);
     if (!user) {
+      recordLoginFailure(emailKey);
+      recordLoginFailure(ipKey);
       return { error: "Invalid email or password.", email };
     }
+    clearLoginFailures(emailKey);
+    clearLoginFailures(ipKey);
     await startSession(user.id);
   } catch (error) {
     console.error("Login failed:", error);

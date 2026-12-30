@@ -303,6 +303,13 @@ function idsKey(ids: number[] | null): string {
   return ids ? ids.join(",") : "";
 }
 
+interface KeepaliveSnapshot {
+  listId: number;
+  title: string;
+  description: string;
+  itemsFingerprint: string;
+}
+
 /**
  * Framework-agnostic /lists workspace store. Owns sidebar state and the editor
  * document (including autosave, draft, conflicts, undo notices and URL sync)
@@ -322,6 +329,7 @@ export class ListsStore {
   #initialized = false;
   #autosaveTimer: ReturnType<typeof setTimeout> | null = null;
   #undoTimer: ReturnType<typeof setTimeout> | null = null;
+  #urlActive = true;
   #inFlight: { key: number | null; promise: Promise<boolean> } | null = null;
   #loadSeq = 0;
   #loadAbort: AbortController | null = null;
@@ -336,6 +344,7 @@ export class ListsStore {
   readonly #deletingIds = new Set<number>();
   readonly #undoCache = new Map<number, PendingListUndo>();
   #lastKeepalive = "";
+  #lastKeepaliveState: KeepaliveSnapshot | null = null;
 
   constructor(initial: ListsInitialData, options: ListsStoreOptions = {}) {
     this.#api = options.api ?? listsApi;
@@ -446,11 +455,43 @@ export class ListsStore {
     if (this.#state.pendingUndo !== null) this.#scheduleUndoExpiry();
   }
 
+  /** Re-enable timers/URL sync after the route becomes visible again. */
+  activate(): void {
+    this.#urlActive = true;
+    this.refreshOnlineStatus();
+    if (this.#state.pendingUndo !== null) this.#scheduleUndoExpiry();
+  }
+
+  /** Pause timers, loads and URL sync while the route is hidden or unmounted. */
+  deactivate(): void {
+    this.#urlActive = false;
+    this.#clearAutosave();
+    this.#clearUndoTimer();
+    this.#clearNoticeTimer();
+    this.#clearPickerSearch();
+    this.#loadSeq++;
+    this.#loadAbort?.abort();
+    this.#loadAbort = null;
+    this.#loadingListId = null;
+    this.#sidebarSeq++;
+    this.#sidebarAbort?.abort();
+    this.#sidebarAbort = null;
+    const patch: Partial<ListsSnapshot> = {};
+    if (this.#state.loadingList) patch.loadingList = false;
+    if (this.#state.sidebar.loading) {
+      patch.sidebar = { ...this.#state.sidebar, loading: false };
+    }
+    if (Object.keys(patch).length > 0) this.#update(patch);
+  }
+
   /** Adopt a new server-rendered payload after a soft navigation to /lists. */
-  adoptServerState(initial: ListsInitialData): void {
+  async adoptServerState(initial: ListsInitialData): Promise<void> {
     if (initial === this.#adoptedInitial) return;
+    if (this.#state.activeListId !== null && isListsDirty(this.#state)) {
+      const flushed = await this.flushNow();
+      if (!flushed && isListsDirty(this.#state)) return;
+    }
     this.#adoptedInitial = initial;
-    this.flushKeepalive();
     this.#cancelPendingWork();
     let next = this.#snapshotFromInitial(initial);
     if (next.activeListId === null) {
@@ -471,6 +512,11 @@ export class ListsStore {
     this.#state = next;
     this.#emit();
     if (this.#state.pendingUndo !== null) this.#scheduleUndoExpiry();
+  }
+
+  #resetKeepalive(): void {
+    this.#lastKeepalive = "";
+    this.#lastKeepaliveState = null;
   }
 
   refreshOnlineStatus(): void {
@@ -508,6 +554,7 @@ export class ListsStore {
     this.#clearNoticeTimer();
     this.#saveGeneration++;
     this.#inFlight = null;
+    this.#resetKeepalive();
   }
 
   // ── draft storage ────────────────────────────────────────────────────────
@@ -594,6 +641,12 @@ export class ListsStore {
     });
   }
 
+  /** Refresh the displayed clock so relative timestamps keep ticking. */
+  tickClock(): void {
+    if (this.#now() === this.#state.clock) return;
+    this.#update({ clock: this.#now() });
+  }
+
   #reorderLocked(): boolean {
     const view = this.#state.view;
     return (
@@ -621,7 +674,7 @@ export class ListsStore {
   }
 
   #syncUrl(mode: "push" | "replace", override?: ListsUrlState): void {
-    if (!this.#onUrlChange) return;
+    if (!this.#onUrlChange || !this.#urlActive) return;
     this.#onUrlChange(buildListsHref(override ?? this.#urlState()), mode);
   }
 
@@ -710,6 +763,8 @@ export class ListsStore {
   #hydrateEditor(state: ListState): void {
     this.#clearAutosave();
     this.#saveGeneration++;
+    this.#inFlight = null;
+    this.#resetKeepalive();
     this.#clearNoticeTimer();
     this.#loadingListId = null;
     const items = cloneItems(state.items);
@@ -761,6 +816,8 @@ export class ListsStore {
   ): void {
     this.#clearAutosave();
     this.#saveGeneration++;
+    this.#inFlight = null;
+    this.#resetKeepalive();
     this.#clearNoticeTimer();
     this.#loadingListId = null;
     this.#update({ ...this.#newEditorFields(restoreDraft), ...extra });
@@ -1369,7 +1426,7 @@ export class ListsStore {
     this.#update({ transferBusy: true, transferError: "" });
     try {
       if (activeId === sourceId || activeId === targetId) {
-        const flushed = await this.flushNow();
+        const flushed = await this.#flushForTransfer();
         if (!flushed) return false;
         if (loadToken !== this.#loadSeq || this.#state.activeListId !== activeId) {
           this.#update({ transferError: "Die Liste wurde gewechselt – Aktion abgebrochen" });
@@ -1464,7 +1521,9 @@ export class ListsStore {
     const next = deleteNestedItemIn(this.#state.items, id, this.#now());
     if (next === this.#state.items) return;
     const snapshot = cloneItems(this.#state.items);
-    const clearsEdit = this.#state.editingNestedId === id;
+    const editedId = this.#state.editingNestedId;
+    const clearsEdit =
+      editedId !== null && findNestedItemLabel(next, editedId) === null;
     this.#applyEditorChange(
       {
         items: next,
@@ -1555,6 +1614,12 @@ export class ListsStore {
     patch: Partial<ListsSnapshot>,
     options: { fast?: boolean; undo?: ListsItemUndo | null; announce?: string } = {},
   ): void {
+    // Transfers hold a server-side snapshot of the source items; block item
+    // edits while one is in flight so the response cannot overwrite them.
+    // Title/description edits are allowed and rebased by #applyTransferSourceState.
+    if (this.#state.transferBusy && patch.transferBusy !== false && patch.items !== undefined) {
+      return;
+    }
     const current = this.#state;
     const merged: ListsSnapshot = {
       ...current,
@@ -1695,88 +1760,182 @@ export class ListsStore {
     return partial;
   }
 
+  #matchesServerContent(
+    server: ListState,
+    title: string,
+    description: string,
+    canonicalItemsFingerprint: string,
+  ): boolean {
+    return (
+      server.title === title.trim() &&
+      server.description === description.trim() &&
+      itemsFingerprint(toListItems(server.items)) === canonicalItemsFingerprint
+    );
+  }
+
+  #adoptServerStateSaved(server: ListState): void {
+    const items = cloneItems(server.items);
+    const fingerprint = itemsFingerprint(items);
+    this.#resetKeepalive();
+    this.#update({
+      activeListId: server.id,
+      title: server.title,
+      description: server.description,
+      items,
+      itemsFingerprint: fingerprint,
+      loadedUpdatedAt: server.updated_at,
+      cleanTitle: server.title,
+      cleanDescription: server.description,
+      cleanItemsJSON: fingerprint,
+      saveStatus: "saved",
+      saveError: "",
+      conflict: null,
+      sidebar: applySummaryToSidebar(this.#state.sidebar, summaryFromState(server)),
+    });
+  }
+
+  #advanceBaselineFromServer(server: ListState): void {
+    const cleanItemsJSON = itemsFingerprint(toListItems(server.items));
+    let sidebar = applySummaryToSidebar(this.#state.sidebar, summaryFromState(server));
+    sidebar = syncSidebarEntryLive(sidebar, this.#state);
+    this.#update({
+      loadedUpdatedAt: server.updated_at,
+      cleanTitle: server.title,
+      cleanDescription: server.description,
+      cleanItemsJSON,
+      sidebar,
+    });
+  }
+
   async #performPatch(): Promise<boolean> {
-    const current = this.#state;
-    const listId = current.activeListId;
-    if (listId === null) return false;
-    const generation = this.#saveGeneration;
-    const sentTitle = current.title;
-    const sentDescription = current.description;
-    const sentItemsJSON = current.itemsFingerprint;
-    const sentUpdatedAt = current.loadedUpdatedAt;
-    const partial = this.#buildPartial(current);
-    const body: ListPatchInput =
-      Object.keys(partial).length > 0
-        ? partial
-        : { title: current.title, description: current.description, items: current.items };
-    this.#update({ saveStatus: "saving", saveError: "" });
-    let outcome: PatchOutcome;
-    try {
-      outcome = await this.#api.patchList(listId, body, sentUpdatedAt ?? undefined);
-    } catch {
-      outcome = { status: "error", network: true };
-    }
-    if (outcome.status === "ok") {
-      const state = outcome.state;
-      if (generation !== this.#saveGeneration) {
-        this.#applyServerStateToSidebarOnly(state);
-        return false;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const current = this.#state;
+      const listId = current.activeListId;
+      if (listId === null) return false;
+      const generation = this.#saveGeneration;
+      const sentTitle = current.title;
+      const sentDescription = current.description;
+      const sentItemsJSON = current.itemsFingerprint;
+      const sentUpdatedAt = current.loadedUpdatedAt;
+      const partial = this.#buildPartial(current);
+      const body: ListPatchInput =
+        Object.keys(partial).length > 0
+          ? partial
+          : { title: current.title, description: current.description, items: current.items };
+      this.#update({ saveStatus: "saving", saveError: "" });
+      let outcome: PatchOutcome;
+      try {
+        outcome = await this.#api.patchList(listId, body, sentUpdatedAt ?? undefined);
+      } catch {
+        outcome = { status: "error", network: true };
       }
-      const drifted =
-        this.#state.title !== sentTitle ||
-        this.#state.description !== sentDescription ||
-        this.#state.itemsFingerprint !== sentItemsJSON;
-      if (drifted) {
-        const cleanItemsJSON = itemsFingerprint(state.items);
-        const entries = this.#state.sidebar.entries.map((entry) =>
-          entry.id === state.id ? { ...entry, updated_at: state.updated_at } : entry,
-        );
+      if (outcome.status === "ok") {
+        const state = outcome.state;
+        if (generation !== this.#saveGeneration) {
+          this.#applyServerStateToSidebarOnly(state);
+          return false;
+        }
+        const drifted =
+          this.#state.title !== sentTitle ||
+          this.#state.description !== sentDescription ||
+          this.#state.itemsFingerprint !== sentItemsJSON;
+        if (drifted) {
+          const cleanItemsJSON = itemsFingerprint(toListItems(state.items));
+          const sidebar = syncSidebarEntryLive(
+            applySummaryToSidebar(this.#state.sidebar, summaryFromState(state)),
+            this.#state,
+          );
+          const next: ListsSnapshot = {
+            ...this.#state,
+            loadedUpdatedAt: state.updated_at,
+            cleanTitle: state.title,
+            cleanDescription: state.description,
+            cleanItemsJSON,
+            saveError: "",
+            conflict: null,
+            sidebar,
+          };
+          const dirty = isListsDirty(next);
+          this.#update({
+            loadedUpdatedAt: state.updated_at,
+            cleanTitle: state.title,
+            cleanDescription: state.description,
+            cleanItemsJSON,
+            saveStatus: dirty ? "dirty" : "saved",
+            saveError: "",
+            conflict: null,
+            sidebar,
+          });
+          this.#resetKeepalive();
+          if (dirty) this.#scheduleAutosave();
+          else this.#clearAutosave();
+          return true;
+        }
+        const fingerprint = itemsFingerprint(state.items);
+        this.#resetKeepalive();
         this.#update({
+          activeListId: state.id,
+          title: state.title,
+          description: state.description,
+          items: state.items,
+          itemsFingerprint: fingerprint,
           loadedUpdatedAt: state.updated_at,
           cleanTitle: state.title,
           cleanDescription: state.description,
-          cleanItemsJSON,
-          saveStatus: "dirty",
+          cleanItemsJSON: fingerprint,
+          saveStatus: "saved",
           saveError: "",
           conflict: null,
-          sidebar: { ...this.#state.sidebar, entries },
+          sidebar: applySummaryToSidebar(this.#state.sidebar, summaryFromState(state)),
         });
-        this.#scheduleAutosave();
         return true;
       }
-      const fingerprint = itemsFingerprint(state.items);
+      if (generation !== this.#saveGeneration) return false;
+      if (outcome.status === "conflict") {
+        const server = outcome.state;
+        if (
+          this.#matchesServerContent(
+            server,
+            this.#state.title,
+            this.#state.description,
+            itemsFingerprint(toListItems(this.#state.items)),
+          )
+        ) {
+          this.#adoptServerStateSaved(server);
+          return true;
+        }
+        const keepalive = this.#lastKeepaliveState;
+        if (
+          attempt === 0 &&
+          keepalive !== null &&
+          keepalive.listId === server.id &&
+          this.#matchesServerContent(
+            server,
+            keepalive.title,
+            keepalive.description,
+            keepalive.itemsFingerprint,
+          )
+        ) {
+          // Our own keepalive PATCH advanced updated_at; rebase and retry.
+          this.#resetKeepalive();
+          this.#advanceBaselineFromServer(server);
+          continue;
+        }
+        this.#update({ conflict: server, saveStatus: "error" });
+        return false;
+      }
+      if (outcome.status === "not_found") {
+        this.#update({ saveStatus: "error", saveError: "Liste nicht gefunden." });
+        return false;
+      }
       this.#update({
-        activeListId: state.id,
-        title: state.title,
-        description: state.description,
-        items: state.items,
-        itemsFingerprint: fingerprint,
-        loadedUpdatedAt: state.updated_at,
-        cleanTitle: state.title,
-        cleanDescription: state.description,
-        cleanItemsJSON: fingerprint,
-        saveStatus: "saved",
-        saveError: "",
-        conflict: null,
-        sidebar: applySummaryToSidebar(this.#state.sidebar, summaryFromState(state)),
+        saveStatus: "error",
+        saveError: outcome.network
+          ? "Speichern fehlgeschlagen (Netzwerkfehler)"
+          : "Speichern fehlgeschlagen",
       });
-      return true;
-    }
-    if (generation !== this.#saveGeneration) return false;
-    if (outcome.status === "conflict") {
-      this.#update({ conflict: outcome.state, saveStatus: "error" });
       return false;
     }
-    if (outcome.status === "not_found") {
-      this.#update({ saveStatus: "error", saveError: "Liste nicht gefunden." });
-      return false;
-    }
-    this.#update({
-      saveStatus: "error",
-      saveError: outcome.network
-        ? "Speichern fehlgeschlagen (Netzwerkfehler)"
-        : "Speichern fehlgeschlagen",
-    });
     return false;
   }
 
@@ -1826,7 +1985,7 @@ export class ListsStore {
         this.#state.description !== sentDescription ||
         this.#state.itemsFingerprint !== sentItemsJSON;
       if (drifted) {
-        const nextState: ListsSnapshot = {
+        const base: ListsSnapshot = {
           ...this.#state,
           activeListId: state.id,
           view: defaultView(),
@@ -1834,10 +1993,15 @@ export class ListsStore {
           cleanTitle: state.title,
           cleanDescription: state.description,
           cleanItemsJSON: fingerprint,
-          saveStatus: "dirty",
+          saveStatus: "saved",
           saveError: "",
           conflict: null,
           draftRestored: false,
+        };
+        const dirty = isListsDirty(base);
+        const nextState: ListsSnapshot = {
+          ...base,
+          saveStatus: dirty ? "dirty" : "saved",
         };
         this.#state = {
           ...nextState,
@@ -1845,11 +2009,14 @@ export class ListsStore {
           clock: this.#now(),
         };
         this.#emit();
+        this.#resetKeepalive();
         this.#syncUrl("push");
-        this.#scheduleAutosave();
+        if (dirty) this.#scheduleAutosave();
+        else this.#clearAutosave();
         void this.refreshSidebar({ showLoading: false });
         return true;
       }
+      this.#resetKeepalive();
       this.#update({
         activeListId: state.id,
         view: defaultView(),
@@ -1926,12 +2093,20 @@ export class ListsStore {
     const state = this.#state;
     if (state.activeListId === null) return;
     if (state.conflict !== null) return;
+    if (this.#inFlight !== null) return;
     if (!isListsDirty(state)) return;
     const partial = this.#buildPartial(state);
     if (Object.keys(partial).length === 0) return;
     const fingerprint = `${state.activeListId}|${state.loadedUpdatedAt ?? ""}|${JSON.stringify(partial)}`;
     if (fingerprint === this.#lastKeepalive) return;
     this.#lastKeepalive = fingerprint;
+    const sentItems = partial.items ?? state.items;
+    this.#lastKeepaliveState = {
+      listId: state.activeListId,
+      title: (partial.title ?? state.title).trim(),
+      description: (partial.description ?? state.description).trim(),
+      itemsFingerprint: itemsFingerprint(toListItems(sentItems)),
+    };
     this.#api.sendKeepalivePatch(state.activeListId, partial, state.loadedUpdatedAt ?? undefined);
   }
 
@@ -2063,6 +2238,19 @@ export class ListsStore {
     }, 5000);
   }
 
+  async #flushForTransfer(): Promise<boolean> {
+    const flushed = await this.flushNow();
+    if (!flushed) {
+      this.#update({
+        transferError:
+          this.#state.conflict !== null
+            ? "Konflikt zuerst lösen – Aktion abgebrochen"
+            : "Speichern fehlgeschlagen – Aktion abgebrochen",
+      });
+    }
+    return flushed;
+  }
+
   #targetLabel(target: ListTarget): string {
     return listLabel(
       target.title,
@@ -2165,7 +2353,7 @@ export class ListsStore {
     const loadToken = this.#loadSeq;
     this.#update({ transferBusy: true, transferError: "" });
     try {
-      const flushed = await this.flushNow();
+      const flushed = await this.#flushForTransfer();
       if (!flushed) return false;
       if (loadToken !== this.#loadSeq || this.#state.activeListId !== hostId) {
         this.#update({ transferError: "Die Liste wurde gewechselt – Aktion abgebrochen" });
@@ -2224,7 +2412,7 @@ export class ListsStore {
     const loadToken = this.#loadSeq;
     this.#update({ transferBusy: true, transferError: "" });
     try {
-      const flushed = await this.flushNow();
+      const flushed = await this.#flushForTransfer();
       if (!flushed) return false;
       if (loadToken !== this.#loadSeq || this.#state.activeListId !== sourceId) {
         this.#update({ transferError: "Die Liste wurde gewechselt – Aktion abgebrochen" });
@@ -2287,7 +2475,7 @@ export class ListsStore {
     const loadToken = this.#loadSeq;
     this.#update({ transferBusy: true, transferError: "" });
     try {
-      const flushed = await this.flushNow();
+      const flushed = await this.#flushForTransfer();
       if (!flushed) return false;
       if (loadToken !== this.#loadSeq || this.#state.activeListId !== sourceId) {
         this.#update({ transferError: "Die Liste wurde gewechselt – Aktion abgebrochen" });
@@ -2349,7 +2537,7 @@ export class ListsStore {
     const loadToken = this.#loadSeq;
     this.#update({ transferBusy: true, transferError: "" });
     try {
-      const flushed = await this.flushNow();
+      const flushed = await this.#flushForTransfer();
       if (!flushed) return false;
       if (loadToken !== this.#loadSeq || this.#state.activeListId !== sourceId) {
         this.#update({ transferError: "Die Liste wurde gewechselt – Aktion abgebrochen" });
@@ -2444,7 +2632,7 @@ export class ListsStore {
     const loadToken = this.#loadSeq;
     this.#update({ transferBusy: true, transferError: "" });
     try {
-      const flushed = await this.flushNow();
+      const flushed = await this.#flushForTransfer();
       if (!flushed) return false;
       if (loadToken !== this.#loadSeq || this.#state.activeListId !== sourceId) {
         this.#update({ transferError: "Die Liste wurde gewechselt – Aktion abgebrochen" });
@@ -2504,7 +2692,7 @@ export class ListsStore {
     });
     try {
       if (id === this.#state.activeListId) {
-        const flushed = await this.flushNow();
+        const flushed = await this.#flushForTransfer();
         if (!flushed) return false;
         if (loadToken !== this.#loadSeq) return false;
       }
@@ -2515,6 +2703,11 @@ export class ListsStore {
         outcome = { status: "error", network: true };
       }
       if (outcome.status === "ok") {
+        if (loadToken !== this.#loadSeq) {
+          this.#update({ transferBusy: false });
+          void this.refreshSidebar({ showLoading: false });
+          return true;
+        }
         const state = outcome.state;
         const summary = summaryFromState(state);
         let sidebar = applySummaryToSidebar(this.#state.sidebar, summary);
@@ -2556,15 +2749,34 @@ export class ListsStore {
 
   // ── list navigation ──────────────────────────────────────────────────────
 
-  #prepareListSwitch(): void {
+  async #flushBeforeSwitch(): Promise<boolean> {
     this.#clearAutosave();
-    this.flushKeepalive();
+    if (this.#state.activeListId === null) return true;
+    if (!isListsDirty(this.#state)) return true;
+    const flushed = await this.flushNow();
+    return flushed && !isListsDirty(this.#state);
   }
 
   async selectList(id: number): Promise<void> {
-    if (this.#state.activeListId === id) return;
+    if (this.#state.activeListId === id) {
+      if (this.#state.loadingList && this.#loadingListId !== null) {
+        this.#loadSeq++;
+        this.#loadAbort?.abort();
+        this.#loadAbort = null;
+        this.#loadingListId = null;
+        this.#update({ loadingList: false });
+      }
+      return;
+    }
     if (this.#state.loadingList && this.#loadingListId === id) return;
-    this.#prepareListSwitch();
+    const flushed = await this.#flushBeforeSwitch();
+    if (!flushed) {
+      this.#update({
+        loadError: "Liste konnte nicht gespeichert werden – Wechsel abgebrochen.",
+      });
+      return;
+    }
+    if (this.#state.activeListId === id) return;
     const seq = ++this.#loadSeq;
     this.#loadAbort?.abort();
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -2637,9 +2849,16 @@ export class ListsStore {
     if (id !== null) void this.selectList(id);
   }
 
-  newList(): void {
+  async newList(): Promise<void> {
     if (this.#state.activeListId === null && !this.#state.loadingList) return;
-    this.#prepareListSwitch();
+    const flushed = await this.#flushBeforeSwitch();
+    if (!flushed) {
+      this.#update({
+        loadError: "Liste konnte nicht gespeichert werden – Wechsel abgebrochen.",
+      });
+      return;
+    }
+    if (this.#state.activeListId === null && !this.#state.loadingList) return;
     this.#loadSeq++;
     this.#loadAbort?.abort();
     this.#loadAbort = null;
@@ -2651,8 +2870,16 @@ export class ListsStore {
   async handlePopState(): Promise<void> {
     if (typeof window === "undefined") return;
     const urlState = parseListsSearchParams(new URLSearchParams(window.location.search));
+    const activeBefore = this.#state.activeListId;
+    const switchingAway = urlState.load !== activeBefore;
     this.#clearAutosave();
-    this.flushKeepalive();
+    if (activeBefore !== null && switchingAway && isListsDirty(this.#state)) {
+      const flushed = await this.flushNow();
+      if (!flushed && isListsDirty(this.#state)) {
+        this.#syncUrl("replace");
+        return;
+      }
+    }
     this.#saveGeneration++;
     this.#inFlight = null;
     const seq = ++this.#loadSeq;
@@ -2789,16 +3016,19 @@ export class ListsStore {
           result.status === "ok" ? [summaryFromState(result.state)] : [],
         );
         this.#update({
-          sidebar: {
-            ...this.#state.sidebar,
-            entries,
-            offset: 0,
-            limit: listsPageLimit(sidebar.size),
-            hasMore: false,
-            total: entries.length,
-            loading: false,
-            error: "",
-          },
+          sidebar: syncSidebarEntryLive(
+            {
+              ...this.#state.sidebar,
+              entries,
+              offset: 0,
+              limit: listsPageLimit(sidebar.size),
+              hasMore: false,
+              total: entries.length,
+              loading: false,
+              error: "",
+            },
+            this.#state,
+          ),
         });
         return;
       }
@@ -2830,16 +3060,19 @@ export class ListsStore {
         }
       }
       this.#update({
-        sidebar: {
-          ...this.#state.sidebar,
-          entries: outcome.data,
-          offset: outcome.offset,
-          limit,
-          hasMore: outcome.hasMore,
-          total: outcome.total,
-          loading: false,
-          error: "",
-        },
+        sidebar: syncSidebarEntryLive(
+          {
+            ...this.#state.sidebar,
+            entries: outcome.data,
+            offset: outcome.offset,
+            limit,
+            hasMore: outcome.hasMore,
+            total: outcome.total,
+            loading: false,
+            error: "",
+          },
+          this.#state,
+        ),
       });
     } catch {
       if (seq !== this.#sidebarSeq) return;
@@ -2927,6 +3160,7 @@ export class ListsStore {
     }
     try {
       const outcome = await this.#api.deleteList(id);
+      const isActiveNow = this.#state.activeListId === id;
       if (outcome.status === "ok") {
         const undo: PendingListUndo = {
           id: outcome.deleted.id,
@@ -2959,7 +3193,7 @@ export class ListsStore {
           announcement: "Liste gelöscht",
           announcementSeq: this.#state.announcementSeq + 1,
         };
-        if (wasActive) {
+        if (isActiveNow) {
           this.#loadSeq++;
           this.#loadAbort?.abort();
           this.#loadAbort = null;
@@ -2996,7 +3230,7 @@ export class ListsStore {
             ? currentSidebar.ids.filter((value) => value !== id)
             : currentSidebar.ids;
         const idsMode = currentSidebar.idsMode && ids !== null && ids.length > 0;
-        if (wasActive) {
+        if (isActiveNow) {
           this.#update({
             ...this.#newEditorFields(false),
             loadError: "Liste nicht gefunden.",

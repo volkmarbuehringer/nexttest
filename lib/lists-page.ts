@@ -42,15 +42,18 @@ export async function loadListsPageData(
     hasMore = false;
     total = entries.length;
   } else {
-    const result = await getListSummaries(
-      {
-        offset: urlState.offset,
-        limit,
-        ...(urlState.filter ? { filter: urlState.filter } : {}),
-        sort: urlState.sort,
-      },
-      scopeUserId,
-    );
+    const query = {
+      limit,
+      ...(urlState.filter ? { filter: urlState.filter } : {}),
+      sort: urlState.sort,
+    };
+    let result = await getListSummaries({ ...query, offset: urlState.offset }, scopeUserId);
+    if (result.data.length === 0 && result.offset > 0 && result.total > 0) {
+      const lastOffset = Math.floor((result.total - 1) / limit) * limit;
+      if (lastOffset !== result.offset) {
+        result = await getListSummaries({ ...query, offset: lastOffset }, scopeUserId);
+      }
+    }
     entries = result.data;
     offset = result.offset;
     hasMore = result.hasMore;

@@ -117,7 +117,7 @@ export function ListsTargetPicker({
           aria-label="Ziel-Liste suchen"
           value={snapshot.pickerQuery}
           onChange={(event) => store.setPickerQuery(event.target.value)}
-          className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition-colors focus:border-accent"
+          className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm transition-colors focus:border-accent"
         />
         {snapshot.pickerError !== "" ? (
           <div

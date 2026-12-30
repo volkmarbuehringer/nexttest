@@ -93,7 +93,7 @@ export function ListsMoreMenu({
   function handleTriggerKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
-    if (!open) setOpen(true);
+    setOpen(!open);
   }
 
   function handleMenuKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {

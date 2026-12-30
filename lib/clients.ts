@@ -83,9 +83,9 @@ function buildClientsWhere(options: {
   }
 
   if (options.status === "active") {
-    conditions.push("status = 'Active'");
+    conditions.push("LOWER(BTRIM(status)) = 'active'");
   } else if (options.status === "inactive") {
-    conditions.push("status = 'Inactive'");
+    conditions.push("LOWER(BTRIM(status)) = 'inactive'");
   }
 
   const query = options.filter?.trim();

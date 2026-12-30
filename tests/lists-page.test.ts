@@ -203,4 +203,19 @@ describe("loadListsPageData", () => {
     const adminUndo = await loadListsPageData(admin, { undo: String(gone.id) });
     expect(adminUndo.pendingUndo?.id).toBe(gone.id);
   });
+
+  it("clamps an out-of-range offset back to the last page", async () => {
+    for (let index = 1; index <= 7; index++) {
+      await createList(
+        { title: "Liste " + index, description: "", items: [] },
+        user.id,
+      );
+    }
+    const data = await loadListsPageData(user, { size: "5", offset: "999" });
+    expect(data.sidebar.offset).toBe(5);
+    expect(data.sidebar.limit).toBe(5);
+    expect(data.sidebar.total).toBe(7);
+    expect(data.sidebar.entries).toHaveLength(2);
+    expect(data.sidebar.hasMore).toBe(false);
+  });
 });

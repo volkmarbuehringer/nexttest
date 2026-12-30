@@ -40,11 +40,14 @@ export function sortModeLabel(mode: SortMode): string {
           : "Manuell";
 }
 
-/** Local calendar date key ("YYYY-MM-DD") for a due-date comparison. */
-function localDateKey(date: Date): string {
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${m}-${d}`;
+/**
+ * UTC calendar date key ("YYYY-MM-DD") for due-date comparisons. Using UTC
+ * keeps SSR and browser hydration identical regardless of server timezone.
+ */
+export function utcDateKey(date: Date): string {
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
+  return `${date.getUTCFullYear()}-${m}-${d}`;
 }
 
 /**
@@ -59,10 +62,12 @@ export function dueBadge(
 ): { text: string; overdue: boolean } {
   if (parseIsoDateUtc(due) === null) return { text: due, overdue: false };
   const now = new Date(nowMs);
-  const today = localDateKey(now);
+  const today = utcDateKey(now);
   if (due < today && !done) return { text: "überfällig", overdue: true };
   if (due === today) return { text: "heute", overdue: false };
-  const tomorrow = localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+  const tomorrow = utcDateKey(
+    new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)),
+  );
   if (due === tomorrow) return { text: "morgen", overdue: false };
   const short = `${due.slice(8, 10)}.${due.slice(5, 7)}.`;
   return due.slice(0, 4) === today.slice(0, 4)
@@ -345,7 +350,7 @@ interface StatusCounts {
 
 export function isOverdueItem(
   item: ListItem,
-  todayKey: string = localDateKey(new Date()),
+  todayKey: string = utcDateKey(new Date()),
 ): boolean {
   return (
     item.done !== true &&
@@ -361,7 +366,7 @@ export function filterItemsByStatus(
   hideDone = false,
   nowMs: number = Date.now(),
 ): ListItem[] {
-  const today = localDateKey(new Date(nowMs));
+  const today = utcDateKey(new Date(nowMs));
   switch (status) {
     case "done":
       return items.filter((item) => item.done === true);
@@ -377,7 +382,7 @@ export function filterItemsByStatus(
 }
 
 export function countItemsByStatus(items: ListItem[], nowMs: number = Date.now()): StatusCounts {
-  const today = localDateKey(new Date(nowMs));
+  const today = utcDateKey(new Date(nowMs));
   const counts: StatusCounts = { all: items.length, open: 0, done: 0, overdue: 0 };
   for (const item of items) {
     if (item.done === true) {

@@ -371,3 +371,31 @@ describe("list query params", () => {
     expect(parsePositiveListId(null)).toBeNull();
   });
 });
+
+describe("list payload caps", () => {
+  it("bounds item count, tags, due dates, ids, and itemIds arrays", () => {
+    expect(
+      parseListItemsInput(
+        Array.from({ length: 1_001 }, (_, index) => ({ label: `Item ${index}` })),
+      ),
+    ).toEqual({ ok: false, error: "List cannot have more than 1000 items." });
+    expect(parseListItemsInput([{ label: "a", tags: ["x".repeat(101)] }])).toEqual({
+      ok: false,
+      error: "Item tags must be 100 characters or fewer.",
+    });
+    expect(
+      parseListItemsInput([{ label: "a", tags: Array.from({ length: 51 }, () => "x") }]),
+    ).toEqual({ ok: false, error: "Item cannot have more than 50 tags." });
+    expect(parseListItemsInput([{ label: "a", due: "x".repeat(65) }])).toEqual({
+      ok: false,
+      error: "Item due must be 64 characters or fewer.",
+    });
+    expect(parseListItemsInput([{ label: "a", id: "x".repeat(201) }])).toEqual({
+      ok: false,
+      error: "Item id must be 200 characters or fewer.",
+    });
+    expect(
+      parseItemIdsField(Array.from({ length: 101 }, (_, index) => `id-${index}`)),
+    ).toEqual({ ok: false, error: "At most 100 item IDs are allowed." });
+  });
+});

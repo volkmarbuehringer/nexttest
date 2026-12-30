@@ -3,7 +3,7 @@ export function ListsSkeleton() {
     <div
       aria-busy="true"
       aria-live="polite"
-      className="grid gap-5 md:grid-cols-[clamp(220px,24vw,300px)_minmax(0,1fr)] md:items-start"
+      className="grid gap-5 min-[769px]:grid-cols-[clamp(220px,24vw,300px)_minmax(0,1fr)] min-[769px]:items-start"
     >
       <span className="sr-only">Loading lists…</span>
       <div

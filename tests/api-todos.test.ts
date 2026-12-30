@@ -60,7 +60,11 @@ function jsonRequest(url: string, method: string, body: unknown, cookie?: string
 }
 
 function rawRequest(url: string, method: string, body: string, cookie?: string): Request {
-  return new Request(url, { method, headers: headersFor(cookie), body });
+  return new Request(url, {
+    method,
+    headers: headersFor(cookie, { "Content-Type": "application/json" }),
+    body,
+  });
 }
 
 function getRequest(url: string, cookie?: string): Request {
@@ -486,5 +490,63 @@ describe("per-user isolation", () => {
     expect(adminResponse.status).toBe(200);
     const data: TodoEnvelope = await adminResponse.json();
     expect(data.todo).toEqual(adminTodo);
+  });
+});
+
+describe("todo mutation guards", () => {
+  it("rejects non-JSON content types and oversized bodies", async () => {
+    const textPlain = await createTodoRoute(
+      new Request(BASE_URL, {
+        method: "POST",
+        headers: headersFor(userActor.cookie, { "Content-Type": "text/plain" }),
+        body: JSON.stringify({ title: "x" }),
+      }),
+    );
+    expect(await expectError(textPlain, 400)).toBe("Content-Type must be application/json.");
+
+    const tooLarge = await createTodoRoute(
+      jsonRequest(BASE_URL, "POST", { title: "x".repeat(300_000) }, userActor.cookie),
+    );
+    expect(await expectError(tooLarge, 400)).toBe("Request body is too large.");
+  });
+
+  it("rejects cross-origin create, patch, and delete requests", async () => {
+    const crossSiteHeaders = {
+      "Content-Type": "application/json",
+      Origin: "https://evil.example",
+      "Sec-Fetch-Site": "cross-site",
+    };
+    const create = await createTodoRoute(
+      new Request(BASE_URL, {
+        method: "POST",
+        headers: headersFor(userActor.cookie, crossSiteHeaders),
+        body: JSON.stringify({ title: "Forged" }),
+      }),
+    );
+    expect(await expectError(create, 403)).toBe("Cross-origin request rejected.");
+
+    const todo = await createViaApi("Legit");
+    const context = idContext(String(todo.id));
+    const patch = await patchTodoRoute(
+      new Request(`${BASE_URL}/${todo.id}`, {
+        method: "PATCH",
+        headers: headersFor(userActor.cookie, crossSiteHeaders),
+        body: JSON.stringify({ completed: true }),
+      }),
+      context,
+    );
+    expect(await expectError(patch, 403)).toBe("Cross-origin request rejected.");
+
+    const deleteResponse = await deleteTodoRoute(
+      new Request(`${BASE_URL}/${todo.id}`, {
+        method: "DELETE",
+        headers: headersFor(userActor.cookie, {
+          Origin: "https://evil.example",
+          "Sec-Fetch-Site": "cross-site",
+        }),
+      }),
+      context,
+    );
+    expect(await expectError(deleteResponse, 403)).toBe("Cross-origin request rejected.");
   });
 });

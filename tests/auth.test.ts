@@ -10,6 +10,12 @@ import {
 } from "@/lib/auth";
 import { SESSION_COOKIE_NAME } from "@/lib/auth-constants";
 import { getPool } from "@/lib/db";
+import {
+  checkLoginAttemptAllowed,
+  clearLoginFailures,
+  recordLoginFailure,
+  resetLoginRateLimits,
+} from "@/lib/login-rate-limit";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { createTodo, updateTodo } from "@/lib/todos";
 import type { UserRole } from "@/lib/types";
@@ -247,5 +253,29 @@ describe("listUsersWithTodoCounts", () => {
     for (const summary of users) {
       expect(Number.isNaN(Date.parse(summary.createdAt))).toBe(false);
     }
+  });
+});
+
+describe("login rate limiter", () => {
+  it("blocks after the failure limit and resets after the window or on success", () => {
+    resetLoginRateLimits();
+    const start = 1_000_000;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      expect(checkLoginAttemptAllowed("email:user@example.com", start).allowed).toBe(true);
+      recordLoginFailure("email:user@example.com", start);
+    }
+    const blocked = checkLoginAttemptAllowed("email:user@example.com", start + 1_000);
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterMs).toBe(15 * 60_000 - 1_000);
+    expect(checkLoginAttemptAllowed("email:user@example.com", start + 15 * 60_000).allowed).toBe(
+      true,
+    );
+
+    recordLoginFailure("email:user@example.com", start + 16 * 60_000);
+    clearLoginFailures("email:user@example.com");
+    expect(checkLoginAttemptAllowed("email:user@example.com", start + 16 * 60_000).allowed).toBe(
+      true,
+    );
+    resetLoginRateLimits();
   });
 });

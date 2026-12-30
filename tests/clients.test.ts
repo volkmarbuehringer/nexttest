@@ -9,6 +9,7 @@ import {
   softDeleteClient,
   updateClient,
 } from "@/lib/clients";
+import { getPool } from "@/lib/db";
 import { ValidationError } from "@/lib/validation";
 import { closeTestPool, resetClientsTable } from "./helpers/database";
 
@@ -179,6 +180,28 @@ describe("listClients", () => {
     await softDeleteClient(deleted.id);
     expect((await listClients()).total).toBe(2);
     expect((await listClients({ status: "active" })).total).toBe(1);
+  });
+
+  it("matches legacy lowercase status values in status filters", async () => {
+    await listClients();
+    const pool = getPool();
+    const legacyActive = await pool.query<{ id: number }>(
+      `INSERT INTO clients (name, email, role, status, registered)
+       VALUES ('Legacy Active', 'legacy-active@example.com', 'Viewer', 'active', 1000)
+       RETURNING id`,
+    );
+    const legacyInactive = await pool.query<{ id: number }>(
+      `INSERT INTO clients (name, email, role, status, registered)
+       VALUES ('Legacy Inactive', 'legacy-inactive@example.com', 'Viewer', 'inactive', 2000)
+       RETURNING id`,
+    );
+
+    expect((await listClients({ status: "active" })).rows.map((row) => row.id)).toEqual([
+      legacyActive.rows[0]!.id,
+    ]);
+    expect((await listClients({ status: "inactive" })).rows.map((row) => row.id)).toEqual([
+      legacyInactive.rows[0]!.id,
+    ]);
   });
 
   it("clamps invalid offsets and page sizes defensively", async () => {

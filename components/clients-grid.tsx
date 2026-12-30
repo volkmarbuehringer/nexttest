@@ -198,6 +198,7 @@ export function ClientsGrid({
           Search by name, email, or ID
         </label>
         <input
+          key={state.filter}
           id="clients-filter"
           name="filter"
           type="search"
@@ -308,6 +309,7 @@ export function ClientsGrid({
             <tbody className="divide-y divide-border">
               {pendingUndo ? (
                 <ClientUndoNotice
+                  key={pendingUndo.id}
                   clientId={pendingUndo.id}
                   clientName={pendingUndo.name}
                   gridState={state}

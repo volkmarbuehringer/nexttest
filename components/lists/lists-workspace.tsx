@@ -9,6 +9,7 @@ import { ListsStore } from "@/lib/lists-store";
 
 function applyBrowserUrl(href: string, mode: "push" | "replace"): void {
   if (typeof window === "undefined") return;
+  if (window.location.pathname !== "/lists") return;
   const target = new URL(href, window.location.origin);
   const next = target.pathname + target.search;
   const current = window.location.pathname + window.location.search;
@@ -44,26 +45,31 @@ export function ListsWorkspace({ initial }: { initial: ListsInitialData }) {
   // A soft navigation to /lists (for example the navbar link) sends a fresh
   // server payload; adopt it unless it is the initial payload we booted from.
   useEffect(() => {
-    store.adoptServerState(initial);
+    void store.adoptServerState(initial);
   }, [initial, store]);
 
   useEffect(() => {
-    store.refreshOnlineStatus();
     store.init();
+    store.activate();
 
     const onOnline = () => store.handleOnline();
     const onOffline = () => store.handleOffline();
     const onPageHide = () => store.flushKeepalive();
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") store.flushKeepalive();
+      // Visibility-only hides (switching tabs) keep responding to the regular
+      // save so the local ETag/clean baseline stays in sync; keepalive remains
+      // for actual unload/navigation pagehide events.
+      if (document.visibilityState === "hidden") void store.flushNow();
     };
 
+    const clockTimer = window.setInterval(() => store.tickClock(), 60_000);
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("beforeunload", onPageHide);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      window.clearInterval(clockTimer);
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("pagehide", onPageHide);
@@ -73,6 +79,7 @@ export function ListsWorkspace({ initial }: { initial: ListsInitialData }) {
       // through the normal API when /lists is hidden or unmounted, so the
       // local baseline and ETag stay in sync with what the server stored.
       void store.flushNow();
+      store.deactivate();
     };
   }, [store]);
 
@@ -89,6 +96,7 @@ export function ListsWorkspace({ initial }: { initial: ListsInitialData }) {
   // the keyboard help dialog.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
       const target = event.target as HTMLElement | null;
       const inField =
         target?.closest?.(
@@ -111,13 +119,13 @@ export function ListsWorkspace({ initial }: { initial: ListsInitialData }) {
         ) {
           return;
         }
-        if (snapshot.undoItem === null) return;
+        if (current.undoItem === null) return;
         event.preventDefault();
         store.undoItemChange();
         return;
       }
       if (event.key === "?" && !event.altKey && !inField) {
-        if (snapshot.picker !== null || snapshot.confirmDialog !== null) return;
+        if (current.picker !== null || current.confirmDialog !== null) return;
         event.preventDefault();
         store.toggleHelp();
       }

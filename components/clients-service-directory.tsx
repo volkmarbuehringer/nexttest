@@ -87,6 +87,30 @@ export async function ClientsServiceDirectory({ searchParams }: ClientsServiceDi
       status: gridState.status,
     });
 
+    if (
+      list.clients.length === 0 &&
+      list.pagination.total > 0 &&
+      clientsPageToOffset(list.pagination.page, list.pagination.page_size) > 0
+    ) {
+      const pageSizeForClamp =
+        list.pagination.page_size > 0 ? list.pagination.page_size : requestedPageSize;
+      const totalPages =
+        list.pagination.total_pages > 0
+          ? Math.floor(list.pagination.total_pages)
+          : Math.ceil(list.pagination.total / pageSizeForClamp);
+      const clampedPage = Math.max(1, totalPages);
+      if (clampedPage !== list.pagination.page) {
+        list = await listClients({
+          page: clampedPage,
+          pageSize: requestedPageSize,
+          sort: gridState.sort,
+          order: gridState.order,
+          filter: gridState.filter || undefined,
+          status: gridState.status,
+        });
+      }
+    }
+
     if (editingId !== null) {
       try {
         editRow = await getClient(editingId);

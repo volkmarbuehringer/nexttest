@@ -29,6 +29,11 @@ export function ListsSidebarToggle() {
         document
           .getElementById(TOGGLE_ID)
           ?.setAttribute("aria-expanded", String(open));
+        if (open) {
+          sidebar
+            .querySelector<HTMLElement>("#lists-sidebar-search, a[href], button:not([disabled])")
+            ?.focus({ preventScroll: true });
+        }
         return;
       }
 
@@ -45,6 +50,7 @@ export function ListsSidebarToggle() {
         document
           .getElementById(TOGGLE_ID)
           ?.setAttribute("aria-expanded", "false");
+        document.getElementById(TOGGLE_ID)?.focus({ preventScroll: true });
       }
     };
 

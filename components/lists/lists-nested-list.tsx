@@ -58,12 +58,13 @@ function NestedComposer({
         }}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
           if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
             submit();
           }
         }}
-        className="min-h-9 min-w-0 flex-[1_1_160px] resize-y rounded-lg border border-border bg-background px-2 py-1.5 text-sm outline-none transition-colors focus:border-accent"
+        className="min-h-9 min-w-0 flex-[1_1_160px] resize-y rounded-lg border border-border bg-background px-2 py-1.5 text-sm transition-colors focus:border-accent"
       />
       <button
         type="button"
@@ -244,6 +245,7 @@ export function ListsNestedList({
             }
             const nestedEditing = Boolean(child.id) && editingNestedId === child.id;
             const done = child.done === true;
+            const childLabel = child.label || UNTITLED_LIST_LABEL;
             const menuOpen =
               !nestedEditing && Boolean(child.id) && openItemMenuId === child.id;
             return (
@@ -258,7 +260,11 @@ export function ListsNestedList({
                   checked={done}
                   disabled={!child.id}
                   onChange={() => store.toggleNestedItem(child.id)}
-                  aria-label={done ? "Als offen markieren" : "Als erledigt markieren"}
+                  aria-label={
+                    done
+                      ? `${childLabel} als offen markieren`
+                      : `${childLabel} als erledigt markieren`
+                  }
                   title={done ? "Als offen markieren" : "Als erledigt markieren"}
                   className="lists-nested-done-checkbox mt-0.5 shrink-0"
                 />
@@ -276,6 +282,7 @@ export function ListsNestedList({
                         value={nestedEditText}
                         onChange={(event) => store.setNestedEditText(event.target.value)}
                         onKeyDown={(event) => {
+                          if (event.nativeEvent.isComposing) return;
                           if (event.key === "Escape") {
                             event.preventDefault();
                             store.cancelNestedEdit();
@@ -284,7 +291,7 @@ export function ListsNestedList({
                             store.saveNestedEdit();
                           }
                         }}
-                        className="min-h-10 w-full resize-y rounded-lg border border-border bg-background px-2 py-1.5 text-sm outline-none focus:border-accent"
+                        className="min-h-10 w-full resize-y rounded-lg border border-border bg-background px-2 py-1.5 text-sm focus:border-accent"
                       />
                       <div className="flex justify-end gap-1">
                         <button

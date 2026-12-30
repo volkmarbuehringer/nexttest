@@ -42,7 +42,7 @@ const LINK_BUTTON =
   "inline-flex size-10 items-center justify-center rounded-lg border border-border bg-background text-sm text-muted transition-colors hover:bg-surface-muted hover:text-foreground";
 
 const CONTROL_CLASS =
-  "min-h-10 min-w-0 rounded-lg border border-border bg-background px-2 text-xs text-foreground outline-none transition-colors focus:border-accent";
+  "min-h-10 min-w-0 rounded-lg border border-border bg-background px-2 text-xs text-foreground transition-colors focus:border-accent";
 
 const SEARCH_BUTTON =
   "inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted transition-colors hover:bg-surface-muted hover:text-foreground";
@@ -325,7 +325,7 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
           }}
           maxLength={200}
           aria-label={renameLabel}
-          className="min-h-11 min-w-0 flex-1 rounded-lg border border-accent bg-background px-2 py-1.5 text-sm outline-none"
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-accent bg-background px-2 py-1.5 text-sm"
         />
       ) : (
         <a
@@ -599,6 +599,17 @@ export function ListsSidebar({
     }
   }, [sidebar.filter]);
 
+  const previousRenameIdRef = useRef<number | null>(null);
+  useEffect(() => {
+    const previous = previousRenameIdRef.current;
+    previousRenameIdRef.current = snapshot.renameListId;
+    if (previous === null || snapshot.renameListId !== null) return;
+    const link = navRef.current?.querySelector<HTMLAnchorElement>(
+      `[data-list-id="${previous}"] a[href]`,
+    );
+    link?.focus({ preventScroll: true });
+  }, [snapshot.renameListId]);
+
   useEffect(
     () => () => {
       if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
@@ -713,17 +724,19 @@ export function ListsSidebar({
     const input = searchInputRef.current;
     const value = input?.value ?? sidebar.filter;
     const nextMatches = filterSidebarSuggestions(suggestions, value);
+    const show = value.trim() !== "" && nextMatches.length > 0;
     setSearchQuery(value);
-    setSearchOpen(nextMatches.length > 0);
-    setSearchHighlight(nextMatches.length > 0 ? 0 : -1);
+    setSearchOpen(show);
+    setSearchHighlight(show ? 0 : -1);
   }
 
   function handleSearchChange(event: ChangeEvent<HTMLInputElement>) {
     const value = event.target.value;
     const nextMatches = filterSidebarSuggestions(suggestions, value);
+    const show = value.trim() !== "" && nextMatches.length > 0;
     setSearchQuery(value);
-    setSearchOpen(nextMatches.length > 0);
-    setSearchHighlight(nextMatches.length > 0 && value.trim() !== "" ? 0 : -1);
+    setSearchOpen(show);
+    setSearchHighlight(show ? 0 : -1);
     scheduleApply(value);
   }
 
@@ -938,7 +951,7 @@ export function ListsSidebar({
                 aria-label="Listen und Einträge suchen"
                 autoComplete="off"
                 maxLength={200}
-                className="min-h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm outline-none transition-colors focus:border-accent"
+                className="min-h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm transition-colors focus:border-accent"
               />
               {searchOpen ? (
                 <div className="absolute left-0 top-full z-30 mt-1 w-full overflow-hidden rounded-lg border border-border bg-surface p-1 shadow-md">
@@ -1062,7 +1075,7 @@ export function ListsSidebar({
           onClick={(event) => {
             if (!isPlainLeftClick(event)) return;
             event.preventDefault();
-            store.newList();
+            void store.newList();
           }}
           aria-current={activeId === null ? "page" : undefined}
           data-lists-new-link=""
@@ -1161,7 +1174,7 @@ export function ListsSidebar({
                 onClick={(event) => {
                   if (!isPlainLeftClick(event)) return;
                   event.preventDefault();
-                  store.newList();
+                  void store.newList();
                 }}
                 className="inline-flex min-h-11 items-center rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted"
               >
@@ -1172,7 +1185,7 @@ export function ListsSidebar({
         ) : null}
       </nav>
 
-      {!sidebar.idsMode && sidebar.entries.length > 0 ? (
+      {!sidebar.idsMode && (sidebar.entries.length > 0 || sidebar.offset > 0) ? (
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-border px-1 pt-2">
           {sidebar.offset > 0 ? (
             <a

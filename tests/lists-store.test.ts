@@ -1063,7 +1063,7 @@ describe("ListsStore new-list drafts and creation", () => {
 });
 
 describe("ListsStore list navigation", () => {
-  it("flushes the outgoing list with keepalive, loads another list and pushes the URL", async () => {
+  it("saves the outgoing list before switching, loads another list and pushes the URL", async () => {
     const first = makeState({ id: 1, title: "Eins", items: [makeItem({ id: "a" })] });
     const second = makeState({
       id: 2,
@@ -1079,12 +1079,14 @@ describe("ListsStore list navigation", () => {
     });
     store.setTitle("Eins geändert");
     await store.selectList(2);
-    expect(harness.mocks.sendKeepalivePatch).toHaveBeenCalledTimes(1);
-    expect(harness.mocks.sendKeepalivePatch).toHaveBeenCalledWith(
+    expect(harness.mocks.sendKeepalivePatch).not.toHaveBeenCalled();
+    expect(harness.mocks.patchList).toHaveBeenCalledTimes(1);
+    expect(harness.mocks.patchList).toHaveBeenCalledWith(
       1,
       { title: "Eins geändert" },
       NOW,
     );
+    expect(isListsDirty(store.getSnapshot())).toBe(false);
     const call = harness.mocks.getList.mock.calls[0]!;
     expect(call[0]).toBe(2);
     const snapshot = store.getSnapshot();
@@ -1096,6 +1098,42 @@ describe("ListsStore list navigation", () => {
     expect(snapshot.saveStatus).toBe("saved");
     expect(urlChanges).toEqual([{ href: "/lists?load=2", mode: "push" }]);
     expect(snapshot.sidebar.entries[1]!.updated_at).toBe(NOW + 10);
+  });
+
+  it("aborts a list switch when saving the outgoing list fails", async () => {
+    const first = makeState({ id: 1, title: "Eins", items: [makeItem({ id: "a" })] });
+    const second = makeState({ id: 2, title: "Zwei", items: [makeItem({ id: "b" })] });
+    const harness = createHarness([first, second]);
+    const { store } = createStore(initialFor(first, [first, second]), { api: harness.api });
+    harness.mocks.patchList.mockResolvedValueOnce({ status: "error", network: true });
+    store.setTitle("Lokal");
+    await store.selectList(2);
+    expect(harness.mocks.getList).not.toHaveBeenCalled();
+    const snapshot = store.getSnapshot();
+    expect(snapshot.activeListId).toBe(1);
+    expect(snapshot.title).toBe("Lokal");
+    expect(isListsDirty(snapshot)).toBe(true);
+    expect(snapshot.loadError).toContain("Wechsel abgebrochen");
+  });
+
+  it("does not reset a newly selected list when an earlier active delete resolves", async () => {
+    const first = makeState({ id: 1, title: "Eins" });
+    const second = makeState({ id: 2, title: "Zwei" });
+    const harness = createHarness([first, second]);
+    const { store } = createStore(initialFor(first, [first, second]), { api: harness.api });
+    let resolveDelete!: (outcome: DeleteOutcome) => void;
+    harness.mocks.deleteList.mockImplementationOnce(
+      () => new Promise<DeleteOutcome>((resolve) => { resolveDelete = resolve; }),
+    );
+    const deleting = store.deleteList(1);
+    await flushAsync();
+    await store.selectList(2);
+    resolveDelete({ status: "ok", deleted: { id: 1, title: "Eins", description: "" } });
+    expect(await deleting).toBe(true);
+    const snapshot = store.getSnapshot();
+    expect(snapshot.activeListId).toBe(2);
+    expect(snapshot.title).toBe("Zwei");
+    expect(snapshot.pendingUndo?.id).toBe(1);
   });
 
   it("handles a missing list without wiping the sidebar and shows a load error", async () => {
@@ -1134,7 +1172,7 @@ describe("ListsStore list navigation", () => {
     expect(snapshot.loadError).toBe("");
   });
 
-  it("newList flushes pending edits, restores a draft and pushes ?new=1", () => {
+  it("newList saves pending edits, restores a draft and pushes ?new=1", async () => {
     const first = makeState({ id: 1, title: "Eins", items: [makeItem({ id: "a" })] });
     const storage = new FakeStorage();
     storage.setItem(
@@ -1149,8 +1187,9 @@ describe("ListsStore list navigation", () => {
       urlChanges,
     });
     store.setTitle("Geändert");
-    store.newList();
-    expect(harness.mocks.sendKeepalivePatch).toHaveBeenCalledWith(
+    await store.newList();
+    expect(harness.mocks.sendKeepalivePatch).not.toHaveBeenCalled();
+    expect(harness.mocks.patchList).toHaveBeenCalledWith(
       1,
       { title: "Geändert" },
       NOW,
@@ -1162,12 +1201,24 @@ describe("ListsStore list navigation", () => {
     expect(snapshot.saveStatus).toBe("dirty");
     expect(urlChanges).toEqual([{ href: "/lists?new=1", mode: "push" }]);
     // Calling newList again while already on the form is a no-op.
-    store.newList();
+    await store.newList();
     expect(urlChanges).toHaveLength(1);
   });
 });
 
 describe("ListsStore sidebar controls", () => {
+  it("keeps live active-list values after refreshing sidebar summaries", async () => {
+    const first = makeState({ id: 1, title: "Alpha" });
+    const second = makeState({ id: 2, title: "Beta" });
+    const harness = createHarness([first, second]);
+    const { store } = createStore(initialFor(first, [first, second]), { api: harness.api });
+    store.setTitle("Lokal geändert");
+    expect(store.getSnapshot().sidebar.entries[0]!.title).toBe("Lokal geändert");
+    await store.refreshSidebar({ showLoading: false });
+    const entry = store.getSnapshot().sidebar.entries.find((item) => item.id === 1);
+    expect(entry?.title).toBe("Lokal geändert");
+  });
+
   it("updates filter, sort, size and pagination through the API and URL", async () => {
     const first = makeState({ id: 1, title: "Alpha" });
     const second = makeState({ id: 2, title: "Beta" });
@@ -1475,6 +1526,82 @@ describe("ListsStore keepalive, history and adoption", () => {
     expect(harness.mocks.sendKeepalivePatch.mock.calls[1]![1].title).toBe("Neu2");
   });
 
+  it("reconciles its own keepalive PATCH without showing a conflict", async () => {
+    const state = makeState({ id: 1, title: "Eins", items: [makeItem({ id: "a" })] });
+    const harness = createHarness([state]);
+    const { store } = createStore(initialFor(state), { api: harness.api });
+    harness.mocks.sendKeepalivePatch.mockImplementation(
+      (id: number, partial: ListPatchInput) => {
+        const current = harness.records.get(id)!;
+        const updated: ListState = {
+          ...current,
+          ...(partial.title !== undefined ? { title: partial.title.trim() } : {}),
+          ...(partial.description !== undefined
+            ? { description: partial.description.trim() }
+            : {}),
+          ...(partial.items !== undefined ? { items: normalizeListItems(partial.items) } : {}),
+          updated_at: current.updated_at + 1,
+        };
+        harness.records.set(id, updated);
+      },
+    );
+    store.setTitle("Neu");
+    store.flushKeepalive();
+    expect(harness.mocks.sendKeepalivePatch).toHaveBeenCalledTimes(1);
+
+    // Local content equals what the keepalive saved: adopt the new baseline.
+    expect(await store.saveNow()).toBe(true);
+    let snapshot = store.getSnapshot();
+    expect(snapshot.conflict).toBeNull();
+    expect(snapshot.saveStatus).toBe("saved");
+    expect(snapshot.title).toBe("Neu");
+    expect(snapshot.loadedUpdatedAt).toBe(NOW + 1);
+
+    // A later edit after a keepalive rebases onto the new ETag and retries.
+    store.setTitle("Neu2");
+    store.flushKeepalive();
+    store.setTitle("Neu3");
+    expect(await store.saveNow()).toBe(true);
+    snapshot = store.getSnapshot();
+    expect(snapshot.conflict).toBeNull();
+    expect(snapshot.saveStatus).toBe("saved");
+    expect(snapshot.title).toBe("Neu3");
+    expect(snapshot.loadedUpdatedAt).toBe(NOW + 3);
+  });
+
+  it("skips keepalive while a normal save is in flight", async () => {
+    const state = makeState({ id: 1, title: "Eins" });
+    const harness = createHarness([state]);
+    const { store } = createStore(initialFor(state), { api: harness.api });
+    let resolvePatch!: (outcome: PatchOutcome) => void;
+    harness.mocks.patchList.mockImplementationOnce(
+      () => new Promise<PatchOutcome>((resolve) => { resolvePatch = resolve; }),
+    );
+    store.setTitle("A");
+    const saving = store.saveNow();
+    store.setTitle("B");
+    store.flushKeepalive();
+    expect(harness.mocks.sendKeepalivePatch).not.toHaveBeenCalled();
+    resolvePatch({
+      status: "ok",
+      state: { ...state, title: "A", updated_at: NOW + 1 },
+    });
+    expect(await saving).toBe(true);
+  });
+
+  it("does not adopt a server payload when flushing dirty edits fails", async () => {
+    const first = makeState({ id: 1, title: "Eins" });
+    const second = makeState({ id: 2, title: "Zwei" });
+    const harness = createHarness([first, second]);
+    const { store } = createStore(initialFor(first, [first]), { api: harness.api });
+    store.setTitle("Lokal");
+    harness.mocks.patchList.mockResolvedValueOnce({ status: "error", network: true });
+    await store.adoptServerState(initialFor(second, [second]));
+    expect(store.getSnapshot().activeListId).toBe(1);
+    expect(store.getSnapshot().title).toBe("Lokal");
+    expect(isListsDirty(store.getSnapshot())).toBe(true);
+  });
+
   it("does not send keepalive for clean, new, or conflicted editors", async () => {
     const state = makeState({ id: 1, title: "Eins" });
     const harness = createHarness([state]);
@@ -1492,7 +1619,7 @@ describe("ListsStore keepalive, history and adoption", () => {
     store.flushKeepalive();
     expect(harness.mocks.sendKeepalivePatch).not.toHaveBeenCalled();
 
-    store.newList();
+    await store.newList();
     store.setTitle("Entwurf");
     store.flushKeepalive();
     expect(harness.mocks.sendKeepalivePatch).not.toHaveBeenCalled();
@@ -1531,7 +1658,7 @@ describe("ListsStore keepalive, history and adoption", () => {
     expect(snapshot.pendingUndo).toBeNull();
   });
 
-  it("adopts a new server payload only when the reference changes", () => {
+  it("adopts a new server payload only when the reference changes", async () => {
     const first = makeState({ id: 1, title: "Eins" });
     const second = makeState({ id: 2, title: "Zwei" });
     const initial = initialFor(first, [first]);
@@ -1541,7 +1668,7 @@ describe("ListsStore keepalive, history and adoption", () => {
     store.subscribe(() => {
       calls++;
     });
-    store.adoptServerState(initialFor(first, [first]));
+    await store.adoptServerState(initialFor(first, [first]));
     // A fresh object with the same data still adopts (server sent a new payload).
     expect(calls).toBe(1);
     const next = makeInitial({
@@ -1549,7 +1676,7 @@ describe("ListsStore keepalive, history and adoption", () => {
       activeList: second,
       serverNow: NOW + 500,
     });
-    store.adoptServerState(next);
+    await store.adoptServerState(next);
     const snapshot = store.getSnapshot();
     expect(snapshot.activeListId).toBe(2);
     expect(snapshot.title).toBe("Zwei");
@@ -1869,6 +1996,49 @@ describe("ListsStore target picker and insert list", () => {
     expect(snapshot.loadedUpdatedAt).toBe(NOW + 2);
     await vi.advanceTimersByTimeAsync(1500);
     expect(harness.mocks.patchList.mock.calls.at(-1)![1]).toEqual({ title: "Während" });
+  });
+
+  it("blocks item mutations while an insert is in flight but keeps title edits", async () => {
+    const { harness, store } = pickerFixture();
+    let resolveInsert!: (value: InsertListOutcome) => void;
+    harness.mocks.insertList.mockImplementationOnce(
+      () => new Promise<InsertListOutcome>((resolve) => { resolveInsert = resolve; }),
+    );
+    const operation = store.insertListToTarget({
+      id: 2,
+      title: "Einkaufen",
+      description: "",
+      count: 2,
+      doneCount: 1,
+      updated_at: NOW,
+    });
+    for (let i = 0; i < 5 && harness.mocks.insertList.mock.calls.length === 0; i++) {
+      await flushAsync();
+    }
+    const beforeIds = store.getSnapshot().items.map((item) => item.id);
+    store.setNewItemLabel("Blockiert");
+    store.addItem();
+    store.toggleItem("a");
+    store.deleteItem("a");
+    expect(store.getSnapshot().items.map((item) => item.id)).toEqual(beforeIds);
+    store.setTitle("Während");
+    resolveInsert({
+      status: "ok",
+      state: {
+        id: 1,
+        title: "Host",
+        description: "",
+        items: [
+          makeItem({ id: "a" }),
+          { id: "n1", label: "Einkaufen", kind: "list", items: [] },
+        ],
+        updated_at: NOW + 1,
+      },
+    });
+    expect(await operation).toBe(true);
+    const snapshot = store.getSnapshot();
+    expect(snapshot.title).toBe("Während");
+    expect(snapshot.items.map((item) => item.id)).toEqual(["a", "n1"]);
   });
 
   it("rejects empty targets, maps insert failures and clears conflicts", async () => {
@@ -2300,6 +2470,32 @@ describe("ListsStore transfers", () => {
     await flushAsync();
   });
 
+  it("does not hijack navigation when a duplicate response resolves late", async () => {
+    const { harness, store } = transferFixture();
+    let resolveCopy!: (outcome: CopyListOutcome) => void;
+    harness.mocks.copyList.mockImplementationOnce(
+      () => new Promise<CopyListOutcome>((resolve) => { resolveCopy = resolve; }),
+    );
+    const duplicating = store.duplicateList(2);
+    await vi.waitFor(() => expect(harness.mocks.copyList).toHaveBeenCalledTimes(1));
+    await store.selectList(2);
+    expect(store.getSnapshot().activeListId).toBe(2);
+    resolveCopy({
+      status: "ok",
+      state: {
+        id: 100,
+        title: "Ziel (Kopie)",
+        description: "",
+        items: [],
+        updated_at: NOW + 10,
+      },
+    });
+    expect(await duplicating).toBe(true);
+    const snapshot = store.getSnapshot();
+    expect(snapshot.activeListId).toBe(2);
+    expect(snapshot.title).toBe("Ziel");
+  });
+
   it("reports duplicate failures on the sidebar", async () => {
     const { harness, store } = transferFixture();
     harness.mocks.copyList.mockResolvedValueOnce({ status: "not_found" });
@@ -2676,7 +2872,7 @@ describe("ListsStore view-only controls", () => {
       shuffleOrder: null,
     });
     store.setViewQuery("x");
-    store.newList();
+    await store.newList();
     expect(store.getSnapshot().view.query).toBe("");
   });
 });

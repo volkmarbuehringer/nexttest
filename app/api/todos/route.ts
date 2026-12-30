@@ -1,5 +1,6 @@
 import { getUserFromRequest } from "@/lib/auth";
 import { AUTH_REQUIRED_ERROR, apiErrorResponse, jsonError, readJsonObject } from "@/lib/http";
+import { isSameOriginRequest, ORIGIN_REJECTED_ERROR } from "@/lib/list-http";
 import { createTodo, getTodoCounts, listTodos } from "@/lib/todos";
 import { TODO_FILTERS } from "@/lib/types";
 import { isTodoFilter } from "@/lib/validation";
@@ -34,6 +35,9 @@ export async function POST(request: Request): Promise<Response> {
     const user = await getUserFromRequest(request);
     if (!user) {
       return jsonError(AUTH_REQUIRED_ERROR, 401);
+    }
+    if (!isSameOriginRequest(request)) {
+      return jsonError(ORIGIN_REJECTED_ERROR, 403);
     }
 
     const parsed = await readJsonObject(request);

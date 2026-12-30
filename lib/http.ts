@@ -3,6 +3,7 @@ import { ValidationError } from "@/lib/validation";
 type JsonObject = Record<string, unknown>;
 
 export const AUTH_REQUIRED_ERROR = "Authentication required.";
+const MAX_JSON_BODY_CHARS = 256 * 1024;
 
 type ParsedJsonBody = { ok: true; body: JsonObject } | { ok: false; error: string };
 
@@ -37,9 +38,28 @@ function isJsonObject(value: unknown): value is JsonObject {
 }
 
 export async function readJsonObject(request: Request): Promise<ParsedJsonBody> {
+  const contentType = request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase();
+  if (contentType !== "application/json") {
+    return { ok: false, error: "Content-Type must be application/json." };
+  }
+  const contentLength = Number(request.headers.get("Content-Length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_JSON_BODY_CHARS) {
+    return { ok: false, error: "Request body is too large." };
+  }
+
+  let text: string;
+  try {
+    text = await request.text();
+  } catch {
+    return { ok: false, error: "Request body must be valid JSON." };
+  }
+  if (text.length > MAX_JSON_BODY_CHARS) {
+    return { ok: false, error: "Request body is too large." };
+  }
+
   let value: unknown;
   try {
-    value = await request.json();
+    value = JSON.parse(text) as unknown;
   } catch {
     return { ok: false, error: "Request body must be valid JSON." };
   }

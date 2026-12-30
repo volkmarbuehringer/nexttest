@@ -24,21 +24,32 @@ export function ClientUndoNotice({
   const remainingRef = useRef(CLIENT_UNDO_WINDOW_MS);
   const startedAtRef = useRef<number | null>(null);
   const timerRef = useRef<number | null>(null);
-  const pausedRef = useRef(false);
+  const hoverPausedRef = useRef(false);
+  const focusPausedRef = useRef(false);
+
+  function isPaused(): boolean {
+    return hoverPausedRef.current || focusPausedRef.current;
+  }
 
   function scheduleExpiry() {
-    if (pausedRef.current) {
+    if (isPaused() || !visible) {
       return;
     }
     startedAtRef.current = Date.now();
-    timerRef.current = window.setTimeout(() => setVisible(false), remainingRef.current);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      startedAtRef.current = null;
+      const focusedInside = rowRef.current?.contains(document.activeElement) ?? false;
+      setVisible(false);
+      if (focusedInside) {
+        window.requestAnimationFrame(() => {
+          document.getElementById("clients-filter")?.focus();
+        });
+      }
+    }, remainingRef.current);
   }
 
   function pauseCountdown() {
-    if (pausedRef.current) {
-      return;
-    }
-    pausedRef.current = true;
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
@@ -53,11 +64,25 @@ export function ClientUndoNotice({
   }
 
   function resumeCountdown() {
-    if (!pausedRef.current || !visible) {
+    if (!visible || isPaused() || timerRef.current !== null) {
       return;
     }
-    pausedRef.current = false;
     scheduleExpiry();
+  }
+
+  function handleMouseEnter() {
+    hoverPausedRef.current = true;
+    pauseCountdown();
+  }
+
+  function handleMouseLeave() {
+    hoverPausedRef.current = false;
+    resumeCountdown();
+  }
+
+  function handleFocus() {
+    focusPausedRef.current = true;
+    pauseCountdown();
   }
 
   useEffect(() => {
@@ -84,6 +109,7 @@ export function ClientUndoNotice({
     if (event.relatedTarget instanceof Node && rowRef.current?.contains(event.relatedTarget)) {
       return;
     }
+    focusPausedRef.current = false;
     resumeCountdown();
   }
 
@@ -93,9 +119,9 @@ export function ClientUndoNotice({
       data-undo-notice=""
       data-undo-id={String(clientId)}
       data-undo-timeout={String(CLIENT_UNDO_WINDOW_MS)}
-      onMouseEnter={pauseCountdown}
-      onMouseLeave={resumeCountdown}
-      onFocus={pauseCountdown}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      onFocus={handleFocus}
       onBlur={handleBlur}
     >
       <td colSpan={columnCount} className="border-b border-border bg-surface-muted px-4 py-3 text-sm">

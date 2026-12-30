@@ -25,12 +25,21 @@ export function TodoItem({ todo }: TodoItemProps) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const wasEditingRef = useRef(false);
 
   useEffect(() => {
     if (editing) {
       inputRef.current?.focus();
       inputRef.current?.select();
     }
+  }, [editing]);
+
+  useEffect(() => {
+    if (wasEditingRef.current && !editing) {
+      editButtonRef.current?.focus();
+    }
+    wasEditingRef.current = editing;
   }, [editing]);
 
   function runMutation(action: () => Promise<ActionResult>, onSuccess?: () => void) {
@@ -159,6 +168,7 @@ export function TodoItem({ todo }: TodoItemProps) {
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <button
+                ref={editButtonRef}
                 type="button"
                 onClick={startEditing}
                 disabled={pending}
