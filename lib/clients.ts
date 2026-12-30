@@ -16,7 +16,7 @@ import {
   type ClientFormInput,
 } from "@/lib/client-validation";
 import { getPool } from "@/lib/db";
-import { ensureSchema } from "@/lib/schema";
+import { assertSchemaReady } from "@/lib/schema";
 import { escapeLikePattern } from "@/lib/sql";
 import type { Client, ClientListResult } from "@/lib/types";
 import { ValidationError } from "@/lib/validation";
@@ -139,7 +139,7 @@ export async function listClients(options: ListClientsOptions = {}): Promise<Cli
     ...(options.status !== undefined ? { status: options.status } : {}),
   });
 
-  await ensureSchema();
+  await assertSchemaReady();
   const pool = getPool();
   const [countResult, rowsResult] = await Promise.all([
     pool.query<CountRow>(`SELECT COUNT(*)::int AS total FROM clients ${where.sql}`, where.values),
@@ -176,7 +176,7 @@ export async function getClientById(
     return null;
   }
 
-  await ensureSchema();
+  await assertSchemaReady();
   const result = await getPool().query<ClientRow>(
     `SELECT ${CLIENT_COLUMNS}
      FROM clients
@@ -194,7 +194,7 @@ export async function createClient(input: ClientFormInput): Promise<Client> {
   }
   const data = parsed.value;
 
-  await ensureSchema();
+  await assertSchemaReady();
   try {
     const result = await getPool().query<ClientRow>(
       `INSERT INTO clients (name, email, role, status, registered)
@@ -241,7 +241,7 @@ export async function updateClient(id: unknown, input: ClientFormInput): Promise
   const idPlaceholder = fields.length + 1;
   const values = [...fields.map((field) => field.value), clientId];
 
-  await ensureSchema();
+  await assertSchemaReady();
   try {
     const result = await getPool().query<ClientRow>(
       `UPDATE clients
@@ -267,7 +267,7 @@ export async function softDeleteClient(id: unknown): Promise<Client | null> {
     return null;
   }
 
-  await ensureSchema();
+  await assertSchemaReady();
   const result = await getPool().query<ClientRow>(
     `UPDATE clients
      SET deleted_at = $2
@@ -288,7 +288,7 @@ export async function restoreClient(id: unknown): Promise<RestoreClientResult> {
     return "not-found";
   }
 
-  await ensureSchema();
+  await assertSchemaReady();
   const restored = await getPool().query<ClientRow>(
     `UPDATE clients
      SET deleted_at = NULL
@@ -316,7 +316,7 @@ export async function setClientStatus(
     throw new ValidationError(CLIENT_VALIDATION_MESSAGES.statusInvalid);
   }
 
-  await ensureSchema();
+  await assertSchemaReady();
   const result = await getPool().query<ClientRow>(
     `UPDATE clients
      SET status = $2

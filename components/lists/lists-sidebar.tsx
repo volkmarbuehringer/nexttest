@@ -21,7 +21,8 @@ import {
 } from "@/lib/lists-autocomplete";
 import { findTypeaheadTarget, nextFocusIndex } from "@/lib/lists-keyboard";
 import { formatRelativeTimeDE } from "@/lib/lists-format";
-import type { ListsSnapshot, ListsStore } from "@/lib/lists-store";
+import type { ListsStore } from "@/lib/lists-store";
+import { useListsSidebarSnapshot } from "@/lib/lists-store-react";
 import {
   buildListsHref,
   LISTS_DEFAULT_PAGE_SIZE,
@@ -479,13 +480,8 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
   );
 });
 
-export function ListsSidebar({
-  store,
-  snapshot,
-}: {
-  store: ListsStore;
-  snapshot: ListsSnapshot;
-}) {
+export function ListsSidebar({ store }: { store: ListsStore }) {
+  const snapshot = useListsSidebarSnapshot(store);
   const sidebar = snapshot.sidebar;
   const searchInputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<number | null>(null);
@@ -500,7 +496,7 @@ export function ListsSidebar({
   const matches = filterSidebarSuggestions(suggestions, searchQuery);
   const firstLinkId =
     sidebar.entries.find((entry) => entry.id !== snapshot.renameListId)?.id ?? null;
-  const clockMinute = Math.floor(snapshot.clock / 60_000);
+  const clockMinute = snapshot.clockMinute;
   const openMenuListId =
     openMenuId !== null && sidebar.entries.some((entry) => entry.id === openMenuId)
       ? openMenuId
@@ -1131,7 +1127,7 @@ export function ListsSidebar({
               canCopyHere={
                 snapshot.activeListId !== null &&
                 snapshot.activeListId !== entry.id &&
-                snapshot.items.length > 0 &&
+                snapshot.activeItemCount > 0 &&
                 !snapshot.transferBusy
               }
               copyHereTitle={
@@ -1139,7 +1135,7 @@ export function ListsSidebar({
                   ? "Bitte zuerst eine Liste öffnen"
                   : snapshot.activeListId === entry.id
                     ? "Die geöffnete Liste kann nicht in sich selbst kopiert werden"
-                    : snapshot.items.length === 0
+                    : snapshot.activeItemCount === 0
                       ? "Die geöffnete Liste ist leer"
                       : "Elemente der geöffneten Liste hierher kopieren"
               }

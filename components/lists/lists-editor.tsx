@@ -31,7 +31,9 @@ import {
   ROW_EXIT_DURATION_MS,
   prefersReducedMotion,
 } from "@/lib/lists-motion";
-import { isListsDirty, type ListsSnapshot, type ListsStore } from "@/lib/lists-store";
+import { isListsDirty, type ListsStore } from "@/lib/lists-store";
+import { useListsEditorSnapshot } from "@/lib/lists-store-react";
+import type { ListsEditorSnapshot } from "@/lib/lists-store-slices";
 import { UNTITLED_LIST_LABEL, type ListItem } from "@/lib/list-types";
 import {
   buildVisibleItems,
@@ -60,7 +62,9 @@ interface ExitingEntry {
   listId: number | null;
 }
 
-function saveStatusLabel(snapshot: ListsSnapshot): string {
+function saveStatusLabel(
+  snapshot: Pick<ListsEditorSnapshot, "activeListId" | "saveStatus">,
+): string {
   if (snapshot.activeListId === null && snapshot.saveStatus === "saved") return "Nicht gespeichert";
   switch (snapshot.saveStatus) {
     case "saved":
@@ -74,7 +78,9 @@ function saveStatusLabel(snapshot: ListsSnapshot): string {
   }
 }
 
-function saveStatusClass(snapshot: ListsSnapshot): string {
+function saveStatusClass(
+  snapshot: Pick<ListsEditorSnapshot, "activeListId" | "saveStatus">,
+): string {
   switch (snapshot.saveStatus) {
     case "saved":
       return "text-muted";
@@ -87,13 +93,8 @@ function saveStatusClass(snapshot: ListsSnapshot): string {
   }
 }
 
-export function ListsEditor({
-  store,
-  snapshot,
-}: {
-  store: ListsStore;
-  snapshot: ListsSnapshot;
-}) {
+export function ListsEditor({ store }: { store: ListsStore }) {
+  const snapshot = useListsEditorSnapshot(store);
   const listRef = useRef<HTMLDivElement>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { SESSION_COOKIE_NAME, SESSION_TTL_MS } from "@/lib/auth-constants";
 import { getPool } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { ensureSchema } from "@/lib/schema";
+import { assertSchemaReady } from "@/lib/schema";
 import type { AuthUser, UserRole, UserSummary } from "@/lib/types";
 import { normalizeEmail } from "@/lib/validation";
 
@@ -53,7 +53,7 @@ export async function authenticateUser(
     return null;
   }
 
-  await ensureSchema();
+  await assertSchemaReady();
   const result = await getPool().query<UserRow>(
     "SELECT id, email, role, password_hash FROM users WHERE email = $1",
     [email],
@@ -70,7 +70,7 @@ export async function authenticateUser(
 }
 
 export async function createSession(userId: number): Promise<{ token: string; expiresAt: Date }> {
-  await ensureSchema();
+  await assertSchemaReady();
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashSessionToken(token);
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
@@ -89,7 +89,7 @@ export async function getSessionUser(token: string | null | undefined): Promise<
     return null;
   }
 
-  await ensureSchema();
+  await assertSchemaReady();
   const result = await getPool().query<SessionUserRow>(
     `SELECT u.id, u.email, u.role
      FROM sessions s
@@ -102,7 +102,7 @@ export async function getSessionUser(token: string | null | undefined): Promise<
 }
 
 export async function destroySession(token: string): Promise<void> {
-  await ensureSchema();
+  await assertSchemaReady();
   await getPool().query("DELETE FROM sessions WHERE token_hash = $1", [hashSessionToken(token)]);
 }
 
@@ -199,7 +199,7 @@ export async function endSession(): Promise<void> {
 }
 
 export async function listUsersWithTodoCounts(): Promise<UserSummary[]> {
-  await ensureSchema();
+  await assertSchemaReady();
   const result = await getPool().query<UserSummaryRow>(
     `SELECT
        u.id,

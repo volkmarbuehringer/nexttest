@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ListsEditor } from "@/components/lists/lists-editor";
 import { ListsSidebar } from "@/components/lists/lists-sidebar";
 import { ListsSidebarToggle } from "@/components/lists/lists-sidebar-toggle";
@@ -24,11 +24,6 @@ function applyBrowserUrl(href: string, mode: "push" | "replace"): void {
 export function ListsWorkspace({ initial }: { initial: ListsInitialData }) {
   const [store] = useState(
     () => new ListsStore(initial, { onUrlChange: applyBrowserUrl }),
-  );
-  const snapshot = useSyncExternalStore(
-    store.subscribe,
-    store.getSnapshot,
-    store.getSnapshot,
   );
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -136,10 +131,10 @@ export function ListsWorkspace({ initial }: { initial: ListsInitialData }) {
 
   return (
     <div ref={rootRef} className="lists-shell">
-      <ListsSidebar store={store} snapshot={snapshot} />
+      <ListsSidebar store={store} />
       <div className="lists-editor-column">
         <ListsSidebarToggle />
-        <ListsEditor store={store} snapshot={snapshot} />
+        <ListsEditor store={store} />
       </div>
     </div>
   );

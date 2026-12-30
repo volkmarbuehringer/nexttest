@@ -2,14 +2,15 @@
 
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { UNTITLED_LIST_LABEL, listLabel } from "@/lib/list-types";
-import type { ListsSnapshot, ListsStore } from "@/lib/lists-store";
+import type { ListsStore } from "@/lib/lists-store";
+import type { ListsTransferSlice } from "@/lib/lists-store-slices";
 
 export function ListsTargetPicker({
   store,
   snapshot,
 }: {
   store: ListsStore;
-  snapshot: ListsSnapshot;
+  snapshot: ListsTransferSlice;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);

@@ -46,7 +46,7 @@ const SEED_ENV_NAMES = [
   "SEED_ADMIN_PASSWORD",
 ] as const;
 
-/** Environment needed by the lazy schema seeding that runs inside test workers. */
+/** Environment needed for seeding accounts from scratch (global setup and schema tests). */
 export function getSeedEnv(): Record<string, string> {
   const env: Record<string, string> = {};
   for (const name of SEED_ENV_NAMES) {

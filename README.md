@@ -24,7 +24,7 @@ A full-stack Todo CRUD app with password authentication, built with **Next.js 16
 
 ## Requirements
 
-- Node.js 22+ (developed and verified on Node 26.15.1)
+- Node.js 22.18+ (migration/seed scripts execute TypeScript natively; CI uses Node 24, developed and verified on Node 26.15.1)
 - PostgreSQL (verified on PostgreSQL 18.3)
 - Go clients webservice for `/clients-service` (`CLIENT_SERVICE_URL`, default `http://localhost:8080`)
 
@@ -34,7 +34,7 @@ A full-stack Todo CRUD app with password authentication, built with **Next.js 16
 npm install
 ```
 
-Create the databases and environment file:
+Create the databases and environment file, then apply migrations and seed the initial accounts:
 
 ```bash
 psql "postgresql://postgres:postgres@localhost:5432/postgres" \
@@ -42,6 +42,8 @@ psql "postgresql://postgres:postgres@localhost:5432/postgres" \
   -c "CREATE DATABASE todo_app_test"
 
 cp .env.example .env.local
+npm run db:migrate
+npm run db:seed
 ```
 
 `.env.local` (git-ignored; already present on this machine):
@@ -63,9 +65,11 @@ AUTH_COOKIE_SECURE=false
 CLIENT_SERVICE_URL=http://localhost:8080
 ```
 
-On first database access the app creates the schema and, if `users` is empty, seeds the two accounts from the `SEED_*` variables. Passwords are stored as salted scrypt hashes. Check `.env.local` for the actual local dev passwords. Seeding only happens once — changing `SEED_*` later does not update existing accounts.
+Schema changes live in numbered SQL files in `db/migrations/` and are applied explicitly with `npm run db:migrate` (tracked in `schema_migrations`). `npm run db:seed` creates the two accounts from the `SEED_*` variables only while `users` is empty; passwords are stored as salted scrypt hashes. Check `.env.local` for the actual local dev passwords. Seeding only happens once — changing `SEED_*` later does not update existing accounts. Both commands default to `DATABASE_URL` and can use a separate privileged `MIGRATION_DATABASE_URL` so the app role only needs DML rights.
 
-Schema created automatically:
+The app itself does not run DDL. On first data access it verifies that the required migration version is present in `schema_migrations` and fails with a clear error if `npm run db:migrate` has not been run.
+
+Schema (migration `0001_initial_schema`):
 
 ```sql
 CREATE TABLE IF NOT EXISTS users (
@@ -115,7 +119,7 @@ CREATE TABLE IF NOT EXISTS lists (
 
 The local `todo_app` database was populated once from `newapp.clients` (614,300 rows). Fresh databases only get the empty table and indexes. `lists` mirrors remix3test's schema (soft-delete tombstone, optional owner); `newapp.lists` rows have not been copied into `todo_app`.
 
-Databases created before auth existed are upgraded in place: `todos.user_id` is added and any legacy rows are assigned to the admin account.
+Databases created before auth existed are upgraded in place: migration `0001` adds `todos.user_id` nullable, then `npm run db:seed` assigns any legacy rows to the admin account and restores `NOT NULL`. Migration `0002` adds the `sessions(expires_at)` cleanup index.
 
 ## Run
 
@@ -160,7 +164,10 @@ There is no registration or password reset. Failed logins are limited in-process
 | `npm run lint` | Oxlint (`--max-warnings=0`, type-aware; config adapted from remix3test with custom rules in `scripts/oxlint-plugins/`) |
 | `npm run lint:fix` | Auto-fix Oxlint findings |
 | `npm run typecheck` | `tsc --noEmit` using TypeScript 7 (same as `npx tsc --noEmit`) |
+| `npm run db:migrate` | Apply pending SQL migrations from `db/migrations/` |
+| `npm run db:seed` | Seed the user/admin accounts when `users` is empty; repair legacy todos |
 | `npm test` | `vitest run` against the PostgreSQL test database |
+| `npm run test:e2e` | Build the app and run the Playwright Chromium smoke suite (`tests/e2e/`) |
 
 ## Pages
 
@@ -175,7 +182,7 @@ There is no registration or password reset. Failed logins are limited in-process
 
 ## Tests
 
-`npm test` runs Vitest (`environment: "node"`). The test suite is server-side only — no browser or E2E suite is committed.
+`npm test` runs Vitest (`environment: "node"`) for the server-side data/API/store suites. `npm run test:e2e` runs the browser smoke suite through Playwright.
 
 - `tests/validation.test.ts` — pure validators (`normalizeTitle`, `parseTodoId`, `isTodoFilter`, `normalizeEmail`)
 - `tests/auth.test.ts` — seed accounts, scrypt hashing/verification, authentication, sessions, cookie parsing, user summaries
@@ -191,10 +198,18 @@ There is no registration or password reset. Failed logins are limited in-process
 - `tests/lists-url.test.ts` — pure `/lists` URL state parsing/building, default-open rule, returnTo validation, delete/restore URL transitions
 - `tests/lists-format.test.ts` — pure German relative timestamp formatting
 - `tests/lists-api.test.ts` — client fetch adapter against a stubbed `fetch`: response parsing, If-Match/409 conflicts, error mapping, target search, insert-list, copy/move/merge transfers, copy-list and keepalive PATCH
-- `tests/lists-store.test.ts` — client workspace store with a fake API, fake timers and fake sessionStorage: autosave debounce/fast saves, single in-flight save, drift rebase, conflict reload/overwrite, metadata edit drafts, nested list operations, target picker debounce/abort, insert-list, bulk selection/actions, copy/move/merge/duplicate transfers, row menu state, visible-order stepping, single-item move, drafts, create, navigation, sidebar queries, delete/undo/restore, rename, keepalive, popstate and server-state adoption
+- `tests/lists-store.test.ts` — client workspace store with a fake API, fake timers and fake sessionStorage: autosave debounce/fast saves, single in-flight save, drift rebase, conflict reload/overwrite, metadata edit drafts, nested list operations, target picker debounce/abort, insert-list, bulk selection/actions, copy/move/merge/duplicate transfers, row menu state, visible-order stepping, single-item move, drafts, create, navigation, sidebar queries, delete/undo/restore, rename, keepalive, popstate, server-state adoption, and slice subscription isolation/clock ticks
 - `tests/lists-page.test.ts` — server `/lists` loader against PostgreSQL: ownership scope, default-open, sizing/paging/filter/sort, ids selection, undo notice lookup
+- `tests/schema.test.ts` — migration ordering/version sync, migration and seed idempotency, and legacy pre-auth todos upgrade on a scratch database
+- `tests/e2e/auth.spec.ts` — unauthenticated redirects and API `401`, regular-user role gates, admin access to `/admin` and `/clients`, logout
+- `tests/e2e/todos.spec.ts` — add, complete, and delete a todo through the UI
+- `tests/e2e/lists.spec.ts` — list creation/autosave across reload, item delete undo, two-tab `409` conflict and reload, cross-list item move, list delete/restore undo, keyboard grab-mode reorder, and drag-and-drop reorder
 
-The test database comes from `TEST_DATABASE_URL` (or `<DATABASE_URL database>_test`); its name must contain `test` or the runner refuses to use it. `tests/global-setup.ts` creates the test database through the `postgres` maintenance database if missing and drops `lists, clients, todos, sessions, users` before each run, so schema creation and seed-account hashing are exercised from scratch. `SEED_*` variables from `.env.local` are passed to the test workers. Each test truncates `todos` and `sessions` (`RESTART IDENTITY`) while keeping the two seed users; client tests truncate `clients`; list tests truncate `lists`. The suite currently has 362 tests across 17 files.
+The test database comes from `TEST_DATABASE_URL` (or `<DATABASE_URL database>_test`); its name must contain `test` or the runner refuses to use it. `tests/global-setup.ts` creates the test database through the `postgres` maintenance database if missing and drops `schema_migrations, lists, clients, todos, sessions, users` before each run, then applies all migrations and runs the seed command, so schema creation and seed-account hashing are exercised from scratch. `SEED_*` variables from `.env.local` are passed to the test workers. Each test truncates `todos` and `sessions` (`RESTART IDENTITY`) while keeping the two seed users; client tests truncate `clients`; list tests truncate `lists`. The suite currently has 368 tests across 18 files.
+
+The Playwright suite (`playwright.config.ts`) builds the app, runs the migration/seed CLIs against the test database, truncates `todos`, `sessions`, `clients`, and `lists` (keeping the seeded users; `E2E_DATABASE_URL` can override the test database, which must still contain `test`), then serves the production build on `http://127.0.0.1:3100` (`E2E_PORT` overrides the port) and runs Chromium with one worker. Install the browser once locally with `npx playwright install chromium`.
+
+CI runs on GitHub Actions (`.github/workflows/ci.yml`) with a PostgreSQL service: `npm ci`, lint, typecheck, migration/seed CLI smoke, the Vitest suite, Playwright Chromium installation, and `npm run test:e2e` (which builds the app); Playwright reports/traces are uploaded on failure.
 
 ## REST API
 
@@ -240,7 +255,7 @@ curl -s -X DELETE http://localhost:3000/api/todos/1 -H "Cookie: $COOKIE" -o /dev
 `/lists` is a PPR route (`◐ /lists`) ported from remix3test's `lists-content` frame. The page shell is static; `ListsPageContent` sits inside `<Suspense>`, calls `requireUser()` (any signed-in user), parses the URL state, loads summaries/active list via `loadListsPageData` (`lib/lists-page.ts`), and renders the client `ListsWorkspace` with a serializable snapshot.
 
 - **URL state:** `load` (active list id), `new` (new-list form), `filter` (sidebar search over title/description/item labels), `sort` (`recent`/`name`/`count`), `offset`, `size` (`5`–`100` or `all`, default 15), `ids` (comma-separated summary selection, capped at 100), and `undo` (pending soft-delete notice). A bare first page default-opens the most recently updated list; `new`, a filter, paging, or `ids` opts out. The server reads the URL for deep links/initial render; the client store syncs the URL with `history.pushState`/`replaceState` and re-syncs state on `popstate`.
-- **Architecture:** `components/lists/lists-workspace.tsx` creates one `ListsStore` (`lib/lists-store.ts`, consumed with `useSyncExternalStore`) that owns sidebar + editor state, autosave, drafts, conflicts, undo notices and URL sync. `ListsSidebar` (`lists-sidebar.tsx`, memoized `ListsSidebarRow`) and `ListsEditor` (`lists-editor.tsx`, memoized `ListsItemRow`) render from the snapshot. `lib/lists-api.ts` wraps the JSON API; `lib/lists-url.ts` holds pure URL state; `lib/lists-format.ts` formats relative times.
+- **Architecture:** `components/lists/lists-workspace.tsx` creates one `ListsStore` facade (`lib/lists-store.ts`, consumed with `useSyncExternalStore`) backed by four slices: `DocumentSession` (`lists-store-document.ts`: editor document, drafts, autosave, ETag/conflict, list navigation), `SidebarSession` (`lists-store-sidebar.ts`: sidebar paging/query, rename, delete/restore undo), `TransferSession` (`lists-store-transfer.ts`: target picker, copy/move/merge/duplicate), and `InteractionSession` (`lists-store-interaction.ts`: selection, view-only state, keyboard/drag, help/confirm). `ListsStoreCore` (`lists-store-core.ts`) owns the flat snapshot plus cached slice snapshots (`lists-store-slices.ts`); `lib/lists-store-react.ts` exposes `useListsSidebarSnapshot` / `useListsEditorSnapshot`, so `ListsSidebar` (`lists-sidebar.tsx`, memoized `ListsSidebarRow`) and `ListsEditor` (`lists-editor.tsx`, memoized `ListsItemRow`) re-render only for their own slices. `lib/lists-api.ts` wraps the JSON API; `lib/lists-url.ts` holds pure URL state; `lib/lists-format.ts` formats relative times.
 - **Editor behavior:** title/description and items autosave after 1500 ms (300 ms for add/toggle/delete/edit-save/blur), with one in-flight save per list and `If-Match` from the last server `updated_at`. A stale save returns 409 and shows a conflict banner with reload-from-server (discarding local edits) or overwrite. Save failures show an error banner with retry (also retried when the browser comes back online); offline is surfaced as a banner. Unsaved new lists are stored in `sessionStorage["lists:draft:new"]` and restored on a new-list form; creating a list is explicit via "+ Liste hinzufügen". Inline item editing uses a full draft (`label`, `priority`, `due`, `tags`) in the store: the row editor offers a priority select, date input, and comma-token tag input with suggestions from the list's existing tags; read mode renders priority/due badges (overdue styling) and tag chips (clicking a chip filters the view by that tag), and clearing metadata fields removes them from the item (unknown fields are preserved client-side). Nested list snapshots (`kind: "list"`) render read-only containers with inner done/edit/add (composer)/move/delete and metadata badges up to the 5-level nesting cap; "⧉ Liste einfügen" opens a native `<dialog>` target picker backed by debounced, abortable `/api/lists/targets` search (excluding the current list) and posts `/api/lists/:id/insert-list` with `If-Match` after flushing pending edits. Selection is view-only state (never dirties the list): top-level rows have selection checkboxes, the panel header has a select-all-visible checkbox plus a "Weitere Aktionen" menu (clear done, delete selected, clear all), and the bulk bar offers mark done/open, copy/move via the same target picker (`copy-items`/`move-items` with `If-Match`), delete selected, and clear selection; bulk actions operate on all selected rows including rows hidden by the current view, and destructive actions record undo snapshots (`delete`, `deleteSelected`, `bulkDone`, `bulkOpen`, `clearDone`, `clear`). Clear-all and sidebar "Elemente hierher kopieren" ask for confirmation in a native `<dialog>`; the sidebar row menu also duplicates lists via `POST /api/lists/:id/copy` (flushing the active list first) and navigates to the copy. Rows support HTML5 drag reorder with drop indicators and edge autoscroll (disabled while a view filter/sort is active); dragging an item onto another sidebar list moves it via `/move`, and dragging a sidebar list onto another list asks for confirmation and merges via `/merge` (including active-source/target flush and stale-source conflict handling). Keyboard control follows the roving-tabindex pattern: arrows/Home/End/typeahead move focus, Enter/Space grabs and drops, arrows move a grabbed item, Ctrl/Cmd+arrows quick-moves, Escape cancels; Ctrl/Cmd+Z outside form fields undoes the last destructive action, and "?" or the ? button opens a native `<dialog>` keyboard/mouse help sheet with live-region announcements and focus restoration. View-only controls (never persisted, reset on list load): in-list search (`#lists-inner-filter`), tag-chip filtering, status tabs Alle/Offen/Erledigt/Überfällig with counts computed from the text/tag-filtered items, hide-done, sort (Manuell/A–Z/Nach Erledigt/Nach Fälligkeit/Nach Änderung), reverse, and shuffle via `buildVisibleItems`/`countItemsByStatus`; position-based reordering is locked while any filter/status/hide-done/view-sort/reverse/shuffle is active, and visible→real item mapping keeps mutations and selection correct under filters. Pending edits are flushed with keepalive PATCH on `pagehide`/`beforeunload`/hidden visibility, and saved through the normal API when Next hides the route via `<Activity>` (the workspace effect cleanup flushes before the route is hidden or unmounted).
 - **Sidebar:** debounced (400 ms) GET-form search with Escape clear, sort/page-size selects, pagination, new-list link, active highlight, inline rename (PATCH `If-Match`), delete with a 5-second undo/restore notice (paused while hovered/keyboard-focused) and focus restoration. Sidebar title/count/done state updates live from editor state instead of DOM queries.
 - **Compact/touch layout and menus (Phase C):** at ≤768px the sidebar panel hides behind a phone-only `Listen` toggle (`#sidebar-shell-toggle` → `#sidebar-shell-nav.is-open`, closing after choosing a link and resetting on breakpoint changes); the kebab stays visible at every width, revealing a joined icon-only action overlay beside it on desktop (`hover:hover` + ≥901px) or opening an inline menu below the row on narrow/touch. Sidebar row menus dismiss on outside pointerdown/Escape with focus restoration and one open menu at a time. Editor rows keep the desktop action cluster (edit, move-to-list, delete, ↑/↓) in a reserved right gutter, reveal it only from the kebab/actions hover or keyboard `:focus-visible` (not row hover, preventing duplicate toolbars during reorder), and use a kebab-opened inline touch menu on narrow/touch (`[data-item-actions-open]` pins the desktop overlay from the kebab). Nested snapshot rows use the same kebab menus; `↑/↓` step through the visible order while hide-done is active (still hidden/locked for text/status filters and view-only orders), and single-item "In Liste verschieben" routes through the per-item `/move` endpoint via the target picker. Reverse/shuffle/help fold into the `…` menu at ≤768px (hidden toolbar controls stay in the DOM for desktop, menu items use the `hidden` attribute so they leave keyboard rotation), and the card header/add-item/status strip follow the compact breakpoints (header stacks ≤900px, add-item buttons go full width ≤640px, status tabs stay one scrollable row ≤480px).
@@ -295,10 +310,25 @@ Session-cookie JSON API backing the `/lists` editor and other clients. Any signe
 
 `PATCH` bumps `updated_at` monotonically; copy/merge/insert/move assign fresh UUIDs to copied items and preserve item metadata. All multi-list operations run in one transaction with deterministic row locks; malformed JSONB reads narrow to empty/partial item arrays instead of failing requests.
 
+## Architecture references
+
+- [`docs/server-layering.md`](docs/server-layering.md) — transport → service → repository boundaries and conventions.
+- [`docs/adr/0001-dual-client-directories.md`](docs/adr/0001-dual-client-directories.md) — why `/clients` (PostgreSQL) and `/clients-service` (Go webservice) stay separate.
+- [`docs/adr/0002-jsonb-list-documents.md`](docs/adr/0002-jsonb-list-documents.md) — why each list stays one JSONB document with whole-document ETags.
+- All `/api/lists/**` mutations share `handleListMutation` (`lib/list-route.ts`) for session auth, origin checks, id/body/If-Match handling, and error mapping; reads share `listSummariesGet` / `handleListRead`.
+
 ## Project structure
 
 ```text
 proxy.ts                       Cookie-presence redirect for /, /admin, /clients, /clients-service, and /lists
+docs/server-layering.md        Transport → service → repository guide and current feature map
+docs/adr/                      Accepted architecture decision records (dual clients, JSONB lists) + template
+.github/workflows/ci.yml       CI: lint, typecheck, migration/seed CLI smoke, tests, build + Playwright smoke
+db/migrations/                 Numbered SQL migrations (0001 schema, 0002 sessions expiry index)
+scripts/
+  db-migrate.ts                `npm run db:migrate` CLI (applies pending migrations)
+  db-seed.ts                   `npm run db:seed` CLI (seeds accounts, repairs legacy todos)
+playwright.config.ts           Playwright config: test DB guard/setup, next start on :3100, Chromium
 app/
   actions.ts                   Server Actions: login, logout, todo mutations (all revalidate)
   lists/actions.ts             Server Actions: progressive-enhancement list delete/restore forms
@@ -355,7 +385,9 @@ lib/
   clients.ts                   All client SQL (server-only): pagination, CRUD, soft delete/restore
   clients-service.ts           Typed HTTP adapter for the Go clients webservice (server-only)
   db.ts                        Lazy pg Pool singleton, withTransaction helper (server-only)
+  db-url.ts                    Connection string resolution for migration/seed CLIs
   http.ts                      JSON error and body-parsing helpers (rethrows prerender interrupts)
+  migrations.ts                SQL migration discovery, ordering, and transactional runner
   list-types.ts                Shared list/item types, constants, and state serializers
   list-json.ts                 Tolerant JSONB reader, item normalization, nested id cloning
   list-params.ts               List query param/filter/limit/offset parsing
@@ -363,22 +395,34 @@ lib/
   list-row.ts                  pg row mapping and deterministic row-lock helpers (server-only)
   list-transfers.ts            Atomic merge/copy-items/insert-list/move transactions (server-only)
   list-http.ts                 List API auth, origin guard, If-Match and response helpers (server-only)
+  list-route.ts                Shared list route wrappers: handleListMutation (auth/origin/id/body/If-Match/errors), handleListRead
   lists.ts                     List reads/writes/copy/soft-delete/restore SQL (server-only)
   lists-api.ts                 Client fetch adapter for /api/lists (CRUD, errors, keepalive PATCH)
   lists-client-types.ts        Shared initial payload/sidebar/save-status types
   lists-format.ts              Pure German relative timestamp helper
   lists-page.ts                Server /lists loader: scope, URL state, summaries, active list, undo info (server-only)
-  lists-store.ts               Client workspace store: autosave, drafts, conflicts, undo notice, URL sync
+  lists-store.ts               Client workspace facade: lifecycle, snapshot/slice subscriptions, delegation
+  lists-store-core.ts          Shared state container, cached slice snapshots, slice/external notifications
+  lists-store-types.ts         Store types, initial snapshot, dirty/summary/sidebar helpers
+  lists-store-slices.ts        Document/sidebar/transfer/interaction slice selectors + equality
+  lists-store-document.ts      DocumentSession: editor content, drafts, autosave, conflicts, navigation
+  lists-store-sidebar.ts       SidebarSession: sidebar data/query, rename, delete/restore undo
+  lists-store-transfer.ts      TransferSession: target picker, copy/move/merge/duplicate
+  lists-store-interaction.ts   InteractionSession: selection, view state, keyboard/drag, help, confirm
+  lists-store-react.ts         useListsSidebarSnapshot / useListsEditorSnapshot hooks
   lists-url.ts                 Pure /lists URL state parsing/building and delete/restore URL transitions
   lists-state.ts               Pure editor state helpers (filters, nested items, tags, undo fingerprints)
   lists-keyboard.ts            Pure keyboard reorder/typeahead/roving-focus helpers
   password.ts                  scrypt hashing/verification
-  schema.ts                    Lazy schema creation, legacy migration, one-user/one-admin seeding
+  schema.ts                    Runtime schema-version check (cached per process; no DDL)
+  schema-version.ts            Required migration version constant
+  seed.ts                      Idempotent user/admin seeding + legacy todos repair
   theme.ts                     Theme storage key, Theme type, pre-paint init script
   todos.ts                     All todo SQL, scoped by userId (server-only)
   types.ts                     Shared domain types
   validation.ts                Pure validators and ValidationError
 tests/                         Vitest suites, global setup, test DB helpers, server-only stub
+tests/e2e/                     Playwright smoke specs, shared helpers, e2e DB reset global setup
 vitest.config.ts               Node env, aliases, seed + test DB env
 ```
 

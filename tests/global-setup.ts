@@ -1,9 +1,12 @@
 import { Client } from "pg";
+import { runMigrations } from "../lib/migrations.ts";
+import { runSeed } from "../lib/seed.ts";
 import {
   assertSafeTestDatabaseName,
   getAdminDatabaseUrl,
   getTestDatabaseName,
   getTestDatabaseUrl,
+  loadEnvFiles,
 } from "./db-utils";
 
 function quoteIdentifier(identifier: string): string {
@@ -11,6 +14,7 @@ function quoteIdentifier(identifier: string): string {
 }
 
 export default async function globalSetup(): Promise<void> {
+  loadEnvFiles();
   const testUrl = getTestDatabaseUrl();
   const testDatabaseName = getTestDatabaseName(testUrl);
   assertSafeTestDatabaseName(testDatabaseName);
@@ -28,13 +32,18 @@ export default async function globalSetup(): Promise<void> {
     await adminClient.end();
   }
 
-  // Start each test run with no app tables so lazy schema creation, seeding, and
-  // the legacy-todos migration path are all exercised from scratch.
+  // Start each test run with no app tables so migrations and seeding run
+  // from scratch (the legacy-todos path has its own scratch-database test).
   const testClient = new Client({ connectionString: testUrl });
   await testClient.connect();
   try {
-    await testClient.query("DROP TABLE IF EXISTS lists, clients, todos, sessions, users CASCADE");
+    await testClient.query(
+      "DROP TABLE IF EXISTS schema_migrations, lists, clients, todos, sessions, users CASCADE",
+    );
   } finally {
     await testClient.end();
   }
+
+  await runMigrations({ connectionString: testUrl });
+  await runSeed({ connectionString: testUrl });
 }

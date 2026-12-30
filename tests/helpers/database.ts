@@ -1,7 +1,7 @@
 import { createSession } from "@/lib/auth";
 import { SESSION_COOKIE_NAME } from "@/lib/auth-constants";
 import { closePool, getPool } from "@/lib/db";
-import { ensureSchema } from "@/lib/schema";
+import { assertSchemaReady } from "@/lib/schema";
 import type { AuthUser, UserRole } from "@/lib/types";
 import { assertSafeTestDatabaseName, getTestDatabaseName } from "../db-utils";
 
@@ -13,7 +13,7 @@ type SeededUserRow = {
 
 /**
  * Resets todos and sessions between tests while keeping the seeded user and
- * admin accounts. The first call ensures the schema and seed accounts exist.
+ * admin accounts. Global setup runs migrations and seeds the accounts first.
  */
 export async function resetTodosTable(): Promise<void> {
   const testUrl = process.env.DATABASE_URL;
@@ -22,7 +22,7 @@ export async function resetTodosTable(): Promise<void> {
   }
   assertSafeTestDatabaseName(getTestDatabaseName(testUrl));
 
-  await ensureSchema();
+  await assertSchemaReady();
   await getPool().query("TRUNCATE TABLE todos, sessions RESTART IDENTITY");
 }
 
@@ -34,7 +34,7 @@ export async function resetClientsTable(): Promise<void> {
   }
   assertSafeTestDatabaseName(getTestDatabaseName(testUrl));
 
-  await ensureSchema();
+  await assertSchemaReady();
   await getPool().query("TRUNCATE TABLE clients RESTART IDENTITY");
 }
 
@@ -46,12 +46,12 @@ export async function resetListsTable(): Promise<void> {
   }
   assertSafeTestDatabaseName(getTestDatabaseName(testUrl));
 
-  await ensureSchema();
+  await assertSchemaReady();
   await getPool().query("TRUNCATE TABLE lists RESTART IDENTITY");
 }
 
 export async function getSeededUser(role: UserRole): Promise<AuthUser> {
-  await ensureSchema();
+  await assertSchemaReady();
   const result = await getPool().query<SeededUserRow>(
     "SELECT id, email, role FROM users WHERE role = $1 ORDER BY id LIMIT 1",
     [role],

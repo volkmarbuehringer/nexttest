@@ -1,6 +1,6 @@
 import "server-only";
 import { getPool } from "@/lib/db";
-import { ensureSchema } from "@/lib/schema";
+import { assertSchemaReady } from "@/lib/schema";
 import type { Todo, TodoCounts, TodoFilter, UpdateTodoPatch } from "@/lib/types";
 import {
   isTodoFilter,
@@ -57,7 +57,7 @@ export async function listTodos(userId: number, filter: TodoFilter = "all"): Pro
     throw new ValidationError("Filter must be one of: all, active, completed.");
   }
 
-  await ensureSchema();
+  await assertSchemaReady();
   const result = await getPool().query<TodoRow>(
     `SELECT ${TODO_COLUMNS}
      FROM todos
@@ -69,7 +69,7 @@ export async function listTodos(userId: number, filter: TodoFilter = "all"): Pro
 }
 
 export async function getTodoCounts(userId: number): Promise<TodoCounts> {
-  await ensureSchema();
+  await assertSchemaReady();
   const result = await getPool().query<TodoCountsRow>(
     `SELECT
        COUNT(*)::int AS total,
@@ -93,7 +93,7 @@ export async function getTodo(userId: number, id: number): Promise<Todo | null> 
     return null;
   }
 
-  await ensureSchema();
+  await assertSchemaReady();
   const result = await getPool().query<TodoRow>(
     `SELECT ${TODO_COLUMNS} FROM todos WHERE id = $1 AND user_id = $2`,
     [todoId, userId],
@@ -105,7 +105,7 @@ export async function getTodo(userId: number, id: number): Promise<Todo | null> 
 export async function createTodo(userId: number, title: string): Promise<Todo> {
   const normalizedTitle = normalizeTitle(title);
 
-  await ensureSchema();
+  await assertSchemaReady();
   const result = await getPool().query<TodoRow>(
     `INSERT INTO todos (user_id, title) VALUES ($1, $2) RETURNING ${TODO_COLUMNS}`,
     [userId, normalizedTitle],
@@ -145,7 +145,7 @@ export async function updateTodo(
   const userPlaceholder = fields.length + 2;
   const values = [...fields.map((field) => field.value), todoId, userId];
 
-  await ensureSchema();
+  await assertSchemaReady();
   const result = await getPool().query<TodoRow>(
     `UPDATE todos
      SET ${assignments.join(", ")}
@@ -163,7 +163,7 @@ export async function deleteTodo(userId: number, id: number): Promise<boolean> {
     return false;
   }
 
-  await ensureSchema();
+  await assertSchemaReady();
   const result = await getPool().query("DELETE FROM todos WHERE id = $1 AND user_id = $2", [
     todoId,
     userId,
@@ -172,7 +172,7 @@ export async function deleteTodo(userId: number, id: number): Promise<boolean> {
 }
 
 export async function clearCompleted(userId: number): Promise<number> {
-  await ensureSchema();
+  await assertSchemaReady();
   const result = await getPool().query(
     "DELETE FROM todos WHERE user_id = $1 AND completed = TRUE",
     [userId],

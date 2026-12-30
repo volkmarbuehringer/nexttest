@@ -3002,3 +3002,69 @@ describe("ListsStore row menu state and visible stepping", () => {
     expect(snapshot.picker).toBeNull();
   });
 });
+
+describe("ListsStore slice subscriptions", () => {
+  it("notifies only the affected slice and keeps unrelated snapshots stable", () => {
+    const state = makeState({
+      id: 1,
+      title: "Eins",
+      items: [makeItem({ id: "a", label: "Alpha" })],
+    });
+    const { store } = createStore(initialFor(state));
+    const sidebarListener = vi.fn();
+    const editorListener = vi.fn();
+    const documentListener = vi.fn();
+    const interactionListener = vi.fn();
+    store.subscribeSidebar(sidebarListener);
+    store.subscribeEditor(editorListener);
+    store.subscribeSlice("document", documentListener);
+    store.subscribeSlice("interaction", interactionListener);
+
+    const sidebarBefore = store.getSidebarSnapshot();
+    const editorBefore = store.getEditorSnapshot();
+    expect(sidebarBefore.activeItemCount).toBe(1);
+    expect(sidebarBefore.clockMinute).toBe(Math.floor(NOW / 60_000));
+
+    // Typing in the new-item field changes document state, not sidebar state.
+    store.setNewItemLabel("Beta");
+    expect(documentListener).toHaveBeenCalledTimes(1);
+    expect(editorListener).toHaveBeenCalledTimes(1);
+    expect(sidebarListener).not.toHaveBeenCalled();
+    expect(interactionListener).not.toHaveBeenCalled();
+    expect(store.getSidebarSnapshot()).toBe(sidebarBefore);
+    expect(store.getEditorSnapshot().newItemLabel).toBe("Beta");
+    expect(store.getEditorSnapshot()).not.toBe(editorBefore);
+
+    // Sidebar query changes never wake the editor subscription.
+    const editorAfterTyping = store.getEditorSnapshot();
+    const sidebarAfterTyping = store.getSidebarSnapshot();
+    store.applySidebarQuery({ sort: "name" });
+    expect(sidebarListener).toHaveBeenCalledTimes(1);
+    expect(editorListener).toHaveBeenCalledTimes(1);
+    expect(store.getSidebarSnapshot()).not.toBe(sidebarAfterTyping);
+    expect(store.getSidebarSnapshot().sidebar.sort).toBe("name");
+    expect(store.getEditorSnapshot()).toBe(editorAfterTyping);
+  });
+
+  it("updates clock-dependent slices only when the clock minute changes", () => {
+    const state = makeState({ id: 1, title: "Eins" });
+    const { store } = createStore(initialFor(state));
+    const sidebarListener = vi.fn();
+    const editorListener = vi.fn();
+    store.subscribeSidebar(sidebarListener);
+    store.subscribeEditor(editorListener);
+
+    vi.setSystemTime(NOW + 30_000);
+    store.tickClock();
+    expect(sidebarListener).not.toHaveBeenCalled();
+    expect(editorListener).not.toHaveBeenCalled();
+    expect(store.getEditorSnapshot().clock).toBe(NOW);
+
+    vi.setSystemTime(NOW + 61_000);
+    store.tickClock();
+    expect(sidebarListener).toHaveBeenCalledTimes(1);
+    expect(editorListener).toHaveBeenCalledTimes(1);
+    expect(store.getSidebarSnapshot().clockMinute).toBe(Math.floor((NOW + 61_000) / 60_000));
+    expect(store.getEditorSnapshot().clock).toBe(NOW + 61_000);
+  });
+});

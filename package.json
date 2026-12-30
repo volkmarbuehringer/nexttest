@@ -9,7 +9,10 @@
     "start": "next start",
     "lint": "oxlint --max-warnings=0",
     "lint:fix": "oxlint --fix --max-warnings=0",
+    "db:migrate": "node --conditions=react-server scripts/db-migrate.ts",
+    "db:seed": "node --conditions=react-server scripts/db-seed.ts",
     "test": "vitest run",
+    "test:e2e": "npm run build && playwright test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -21,6 +24,7 @@
   },
   "devDependencies": {
     "@oxlint/plugins": "^1.100.0",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
