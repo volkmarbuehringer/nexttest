@@ -1,17 +1,8 @@
 "use client";
 
 import { useEffect, useRef, type KeyboardEvent } from "react";
-import type { ListTarget } from "@/lib/lists-api";
-import { UNTITLED_LIST_LABEL } from "@/lib/list-types";
+import { UNTITLED_LIST_LABEL, listLabel } from "@/lib/list-types";
 import type { ListsSnapshot, ListsStore } from "@/lib/lists-store";
-
-function targetLabel(target: ListTarget): string {
-  return (
-    target.title.trim() ||
-    target.description.trim() ||
-    `${UNTITLED_LIST_LABEL} (#${target.id})`
-  );
-}
 
 export function ListsTargetPicker({
   store,
@@ -159,7 +150,11 @@ export function ListsTargetPicker({
             className="flex max-h-72 flex-col gap-1 overflow-auto"
           >
             {snapshot.pickerResults.map((target) => {
-              const label = targetLabel(target);
+              const label = listLabel(
+                target.title,
+                target.description,
+                `${UNTITLED_LIST_LABEL} (#${target.id})`,
+              );
               return (
                 <button
                   key={target.id}

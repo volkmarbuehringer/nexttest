@@ -2,7 +2,9 @@ import { ValidationError } from "@/lib/validation";
 
 type JsonObject = Record<string, unknown>;
 
-export type ParsedJsonBody = { ok: true; body: JsonObject } | { ok: false; error: string };
+export const AUTH_REQUIRED_ERROR = "Authentication required.";
+
+type ParsedJsonBody = { ok: true; body: JsonObject } | { ok: false; error: string };
 
 export function jsonError(message: string, status: number): Response {
   return Response.json({ error: message }, { status });

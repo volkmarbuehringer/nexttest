@@ -2,13 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { ClientFormState } from "@/lib/action-state";
+import { GENERIC_ACTION_ERROR, type ClientFormState } from "@/lib/action-state";
 import { requireAdmin } from "@/lib/auth";
-import {
-  GENERIC_CLIENT_ACTION_ERROR,
-  parseDesiredStatus,
-  validationState,
-} from "@/lib/client-action-helpers";
+import { parseDesiredStatus, validationState } from "@/lib/client-action-helpers";
 import {
   buildClientsHref,
   parseClientsGridStateFromFormData,
@@ -54,7 +50,7 @@ export async function createClientAction(
       return validationState(rawValues, error.fieldErrors);
     }
     console.error("Create client failed:", error);
-    return { values: rawValues, fieldErrors: {}, formError: GENERIC_CLIENT_ACTION_ERROR };
+    return { values: rawValues, fieldErrors: {}, formError: GENERIC_ACTION_ERROR };
   }
 
   revalidateClients();
@@ -83,7 +79,7 @@ export async function updateClientAction(
       return validationState(rawValues, error.fieldErrors);
     }
     console.error("Update client failed:", error);
-    return { values: rawValues, fieldErrors: {}, formError: GENERIC_CLIENT_ACTION_ERROR };
+    return { values: rawValues, fieldErrors: {}, formError: GENERIC_ACTION_ERROR };
   }
 
   if (!updated) {

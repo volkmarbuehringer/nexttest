@@ -10,7 +10,11 @@ import {
   type ClientRole,
   type ClientStatus,
 } from "@/lib/client-constants";
-import { parsePositiveIntegerId, ValidationError } from "@/lib/validation";
+import {
+  isPlausibleEmail,
+  parsePositiveIntegerId,
+  ValidationError,
+} from "@/lib/validation";
 
 const CLIENT_FORM_FIELDS = ["name", "email", "role", "status", "registered"] as const;
 
@@ -22,7 +26,7 @@ export type ClientFormInput = Partial<Record<ClientFormField, unknown>>;
 
 export type ClientFieldErrors = Partial<Record<ClientFormField, string>>;
 
-export interface ClientCreateData {
+interface ClientCreateData {
   name: string;
   email: string;
   role: ClientRole;
@@ -30,7 +34,7 @@ export interface ClientCreateData {
   registered: number;
 }
 
-export interface ClientUpdateData {
+interface ClientUpdateData {
   name: string;
   email: string;
   role?: ClientRole;
@@ -38,7 +42,7 @@ export interface ClientUpdateData {
   registered?: number;
 }
 
-export type ClientValidationResult<T> =
+type ClientValidationResult<T> =
   | { ok: true; value: T }
   | { ok: false; fieldErrors: ClientFieldErrors };
 
@@ -130,14 +134,6 @@ export function readClientFormInput(formData: FormData): ClientFormInput {
   return input;
 }
 
-interface NormalizedClientFields {
-  name: string;
-  email: string;
-  role?: ClientRole;
-  status?: ClientStatus;
-  registered?: number;
-}
-
 function parseOptionalRole(value: unknown, fieldErrors: ClientFieldErrors): ClientRole | undefined {
   if (value === undefined || value === null || value === "") {
     return undefined;
@@ -202,7 +198,7 @@ function parseOptionalRegistered(
   return ms;
 }
 
-function parseClientFields(input: ClientFormInput): ClientValidationResult<NormalizedClientFields> {
+function parseClientFields(input: ClientFormInput): ClientValidationResult<ClientUpdateData> {
   const fieldErrors: ClientFieldErrors = {};
 
   const rawName = typeof input.name === "string" ? input.name.trim() : "";
@@ -215,7 +211,7 @@ function parseClientFields(input: ClientFormInput): ClientValidationResult<Norma
   const rawEmail = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
   if (rawEmail.length > CLIENT_EMAIL_MAX_LENGTH) {
     fieldErrors.email = CLIENT_VALIDATION_MESSAGES.emailMax;
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+  } else if (!isPlausibleEmail(rawEmail)) {
     fieldErrors.email = CLIENT_VALIDATION_MESSAGES.emailInvalid;
   }
 

@@ -1,6 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { getPool } from "@/lib/db";
+import { withTransaction } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { normalizeEmail } from "@/lib/validation";
 
@@ -176,9 +176,7 @@ async function seedInitialUsers(client: PoolClient): Promise<number> {
 }
 
 async function migrateSchema(): Promise<void> {
-  const client = await getPool().connect();
-  try {
-    await client.query("BEGIN");
+  await withTransaction(async (client) => {
     await client.query("SELECT pg_advisory_xact_lock($1)", [SCHEMA_ADVISORY_LOCK_ID]);
 
     await client.query(CREATE_USERS_SQL);
@@ -204,18 +202,7 @@ async function migrateSchema(): Promise<void> {
     await client.query("UPDATE todos SET user_id = $1 WHERE user_id IS NULL", [legacyOwnerId]);
     await client.query("ALTER TABLE todos ALTER COLUMN user_id SET NOT NULL");
     await client.query(CREATE_TODOS_USER_INDEX_SQL);
-
-    await client.query("COMMIT");
-  } catch (error) {
-    try {
-      await client.query("ROLLBACK");
-    } catch (rollbackError) {
-      console.error("Failed to roll back schema transaction:", rollbackError);
-    }
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }
 
 let schemaPromise: Promise<void> | null = null;

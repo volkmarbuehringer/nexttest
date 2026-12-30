@@ -9,9 +9,6 @@ import {
   ValidationError,
 } from "@/lib/validation";
 
-export type { Todo, TodoCounts, TodoFilter, UpdateTodoPatch } from "@/lib/types";
-export { ValidationError } from "@/lib/validation";
-
 type TodoRow = {
   id: number;
   title: string;

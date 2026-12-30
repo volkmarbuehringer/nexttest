@@ -11,7 +11,7 @@ import { restoreListAction } from "@/app/lists/actions";
 import type { PendingListUndo } from "@/lib/lists-client-types";
 import type { ListsStore } from "@/lib/lists-store";
 import { LISTS_SIDEBAR_UNDO_WINDOW_MS } from "@/lib/lists-url";
-import { UNTITLED_LIST_LABEL } from "@/lib/list-types";
+import { listLabel } from "@/lib/list-types";
 
 interface ListsUndoNoticeProps {
   undo: PendingListUndo;
@@ -98,7 +98,7 @@ export function ListsUndoNotice({
   }
 
   const label =
-    undo.title.trim() || undo.description.trim() || UNTITLED_LIST_LABEL;
+    listLabel(undo.title, undo.description);
 
   return (
     <div

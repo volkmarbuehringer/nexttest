@@ -28,6 +28,37 @@ export function parseListRow(row: ListDbRow): ListRow {
   };
 }
 
+/** Values + owner predicate for a single-id query ($1 = id, $2 = owner when scoped). */
+export function listOwnerScope(
+  id: number,
+  scopeUserId?: number,
+): { values: unknown[]; ownerClause: string } {
+  const values: unknown[] = [id];
+  if (scopeUserId === undefined) {
+    return { values, ownerClause: "" };
+  }
+  values.push(scopeUserId);
+  return { values, ownerClause: " AND user_id = $2" };
+}
+
+/** Lock one active list row and return it parsed, or null when missing/deleted/out of scope. */
+export async function lockListRow(
+  client: PoolClient,
+  id: number,
+  scopeUserId?: number,
+): Promise<ListRow | null> {
+  const { values, ownerClause } = listOwnerScope(id, scopeUserId);
+  const result = await client.query<ListDbRow>(
+    `SELECT ${LIST_COLUMNS}
+     FROM lists
+     WHERE id = $1${ownerClause} AND deleted_at IS NULL
+     FOR UPDATE`,
+    values,
+  );
+  const row = result.rows[0];
+  return row ? parseListRow(row) : null;
+}
+
 /**
  * Lock the requested active rows in deterministic id order and return them
  * keyed by id. Returns null if any id is missing, deleted, or outside the
@@ -41,24 +72,11 @@ export async function lockListRows(
   const rows = new Map<number, ListRow>();
   const sortedIds = [...new Set(ids)].toSorted((a, b) => a - b);
   for (const id of sortedIds) {
-    const values: unknown[] = [id];
-    let ownerClause = "";
-    if (scopeUserId !== undefined) {
-      values.push(scopeUserId);
-      ownerClause = " AND user_id = $2";
-    }
-    const result = await client.query<ListDbRow>(
-      `SELECT ${LIST_COLUMNS}
-       FROM lists
-       WHERE id = $1${ownerClause} AND deleted_at IS NULL
-       FOR UPDATE`,
-      values,
-    );
-    const row = result.rows[0];
+    const row = await lockListRow(client, id, scopeUserId);
     if (!row) {
       return null;
     }
-    rows.set(id, parseListRow(row));
+    rows.set(id, row);
   }
   return rows;
 }

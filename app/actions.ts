@@ -2,12 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { ActionResult, CreateTodoState, LoginState } from "@/lib/action-state";
+import {
+  GENERIC_ACTION_ERROR,
+  type ActionResult,
+  type CreateTodoState,
+  type LoginState,
+} from "@/lib/action-state";
 import { authenticateUser, endSession, requireUser, startSession } from "@/lib/auth";
 import { clearCompleted, createTodo, deleteTodo, updateTodo } from "@/lib/todos";
 import { parseTodoId, ValidationError } from "@/lib/validation";
 
-const GENERIC_ERROR = "Something went wrong. Please try again.";
 const INVALID_ID_ERROR = "Invalid todo id.";
 const NOT_FOUND_ERROR = "Todo not found. It may have been deleted.";
 
@@ -16,7 +20,7 @@ function toErrorMessage(error: unknown): string {
     return error.message;
   }
   console.error("Todo action failed:", error);
-  return GENERIC_ERROR;
+  return GENERIC_ACTION_ERROR;
 }
 
 function revalidateTodoViews(): void {
@@ -45,7 +49,7 @@ export async function loginAction(
     await startSession(user.id);
   } catch (error) {
     console.error("Login failed:", error);
-    return { error: GENERIC_ERROR, email };
+    return { error: GENERIC_ACTION_ERROR, email };
   }
 
   revalidatePath("/", "layout");

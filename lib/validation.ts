@@ -56,6 +56,11 @@ export function parseTodoId(value: unknown): number | null {
   return parsePositiveIntegerId(value);
 }
 
+/** Loose email-shape check shared by auth and client validation. */
+export function isPlausibleEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
 /** Trims and lowercases an email address, returning null when it is not plausible. */
 export function normalizeEmail(value: unknown): string | null {
   if (typeof value !== "string") {
@@ -66,5 +71,5 @@ export function normalizeEmail(value: unknown): string | null {
   if (email.length === 0 || email.length > MAX_EMAIL_LENGTH) {
     return null;
   }
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+  return isPlausibleEmail(email) ? email : null;
 }

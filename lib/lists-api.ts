@@ -406,6 +406,24 @@ async function searchTargets(
   }
 }
 
+type TransferHttpOutcome =
+  | { status: "ok" }
+  | { status: "conflict"; state: ListState }
+  | { status: "not_found" }
+  | { status: "bad_request" }
+  | { status: "error"; network: false };
+
+async function readTransferStatus(response: Response): Promise<TransferHttpOutcome> {
+  if (response.status === 409) {
+    const state = toClientListState(await readJson(response));
+    return state ? { status: "conflict", state } : { status: "error", network: false };
+  }
+  if (response.status === 404) return { status: "not_found" };
+  if (response.status === 400) return { status: "bad_request" };
+  if (!response.ok) return { status: "error", network: false };
+  return { status: "ok" };
+}
+
 async function insertList(
   targetId: number,
   sourceId: number,
@@ -423,14 +441,8 @@ async function insertList(
       body: JSON.stringify({ sourceId }),
       ...(signal !== undefined ? { signal } : {}),
     });
-    if (response.status === 409) {
-      const state = toClientListState(await readJson(response));
-      if (!state) return { status: "error", network: false };
-      return { status: "conflict", state };
-    }
-    if (response.status === 404) return { status: "not_found" };
-    if (response.status === 400) return { status: "bad_request" };
-    if (!response.ok) return { status: "error", network: false };
+    const outcome = await readTransferStatus(response);
+    if (outcome.status !== "ok") return outcome;
     const state = toClientListState(await readJson(response));
     if (!state) return { status: "error", network: false };
     return { status: "ok", state };
@@ -478,14 +490,8 @@ async function copyItems(
       body: JSON.stringify({ targetId, itemIds }),
       ...(signal !== undefined ? { signal } : {}),
     });
-    if (response.status === 409) {
-      const state = toClientListState(await readJson(response));
-      if (!state) return { status: "error", network: false };
-      return { status: "conflict", state };
-    }
-    if (response.status === 404) return { status: "not_found" };
-    if (response.status === 400) return { status: "bad_request" };
-    if (!response.ok) return { status: "error", network: false };
+    const outcome = await readTransferStatus(response);
+    if (outcome.status !== "ok") return outcome;
     const record = asRecord(await readJson(response));
     const target = toClientListState(record);
     if (!target) return { status: "error", network: false };
@@ -522,14 +528,8 @@ async function moveItem(
       body: JSON.stringify({ targetId, itemId }),
       ...(signal !== undefined ? { signal } : {}),
     });
-    if (response.status === 409) {
-      const state = toClientListState(await readJson(response));
-      if (!state) return { status: "error", network: false };
-      return { status: "conflict", state };
-    }
-    if (response.status === 404) return { status: "not_found" };
-    if (response.status === 400) return { status: "bad_request" };
-    if (!response.ok) return { status: "error", network: false };
+    const outcome = await readTransferStatus(response);
+    if (outcome.status !== "ok") return outcome;
     const states = parseMoveStates(await readJson(response));
     if (!states) return { status: "error", network: false };
     return { status: "ok", ...states };
@@ -552,14 +552,8 @@ async function moveItems(
       body: JSON.stringify({ targetId, itemIds }),
       ...(signal !== undefined ? { signal } : {}),
     });
-    if (response.status === 409) {
-      const state = toClientListState(await readJson(response));
-      if (!state) return { status: "error", network: false };
-      return { status: "conflict", state };
-    }
-    if (response.status === 404) return { status: "not_found" };
-    if (response.status === 400) return { status: "bad_request" };
-    if (!response.ok) return { status: "error", network: false };
+    const outcome = await readTransferStatus(response);
+    if (outcome.status !== "ok") return outcome;
     const record = asRecord(await readJson(response));
     const states = parseMoveStates(record);
     if (!states) return { status: "error", network: false };
@@ -587,14 +581,8 @@ async function merge(
       body: JSON.stringify({ targetId }),
       ...(signal !== undefined ? { signal } : {}),
     });
-    if (response.status === 409) {
-      const state = toClientListState(await readJson(response));
-      if (!state) return { status: "error", network: false };
-      return { status: "conflict", state };
-    }
-    if (response.status === 404) return { status: "not_found" };
-    if (response.status === 400) return { status: "bad_request" };
-    if (!response.ok) return { status: "error", network: false };
+    const outcome = await readTransferStatus(response);
+    if (outcome.status !== "ok") return outcome;
     const target = toClientListState(await readJson(response));
     if (!target) return { status: "error", network: false };
     return { status: "ok", target };

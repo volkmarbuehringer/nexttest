@@ -1,5 +1,5 @@
 import "server-only";
-import { withTransaction } from "@/lib/db";
+import { getPool, withTransaction } from "@/lib/db";
 import { cloneItemWithFreshId, listItemsArraySql, normalizeListItems } from "@/lib/list-json";
 import {
   buildListSearchPattern,
@@ -7,17 +7,23 @@ import {
   parseOffsetParam,
   parseSidebarSort,
 } from "@/lib/list-params";
-import { LIST_COLUMNS, parseListRow, type ListDbRow } from "@/lib/list-row";
-import type {
-  ListPatchInput,
-  ListResult,
-  ListRow,
-  ListStateInput,
-  ListSummary,
-  ListSummaryResult,
-  SidebarSort,
+import {
+  LIST_COLUMNS,
+  listOwnerScope,
+  lockListRow,
+  parseListRow,
+  type ListDbRow,
+} from "@/lib/list-row";
+import {
+  listLabel,
+  type ListPatchInput,
+  type ListResult,
+  type ListRow,
+  type ListStateInput,
+  type ListSummary,
+  type ListSummaryResult,
+  type SidebarSort,
 } from "@/lib/list-types";
-import { getPool } from "@/lib/db";
 
 const LIST_EXPR = listItemsArraySql("list");
 
@@ -197,12 +203,7 @@ export async function getListById(
   if (!Number.isInteger(id) || id < 1) {
     return null;
   }
-  const values: unknown[] = [id];
-  let ownerClause = "";
-  if (scopeUserId !== undefined) {
-    values.push(scopeUserId);
-    ownerClause = " AND user_id = $2";
-  }
+  const { values, ownerClause } = listOwnerScope(id, scopeUserId);
   const result = await getPool().query<ListDbRow>(
     `SELECT ${LIST_COLUMNS}
      FROM lists
@@ -234,7 +235,7 @@ export async function createList(
   return parseListRow(row);
 }
 
-export type PatchListResult =
+type PatchListResult =
   | { ok: true; row: ListRow }
   | { ok: false; reason: "not_found" }
   | { ok: false; reason: "conflict"; current: ListRow };
@@ -249,24 +250,10 @@ export async function patchList(
     return { ok: false, reason: "not_found" };
   }
   return withTransaction(async (client) => {
-    const lockValues: unknown[] = [id];
-    let ownerClause = "";
-    if (scopeUserId !== undefined) {
-      lockValues.push(scopeUserId);
-      ownerClause = " AND user_id = $2";
-    }
-    const lockedResult = await client.query<ListDbRow>(
-      `SELECT ${LIST_COLUMNS}
-       FROM lists
-       WHERE id = $1${ownerClause} AND deleted_at IS NULL
-       FOR UPDATE`,
-      lockValues,
-    );
-    const lockedRow = lockedResult.rows[0];
-    if (!lockedRow) {
+    const current = await lockListRow(client, id, scopeUserId);
+    if (!current) {
       return { ok: false, reason: "not_found" } as const;
     }
-    const current = parseListRow(lockedRow);
     if (
       options.expectedUpdatedAt !== undefined &&
       current.updated_at !== options.expectedUpdatedAt
@@ -313,10 +300,22 @@ export async function patchList(
   });
 }
 
-export interface SoftDeletedList {
+interface SoftDeletedList {
   id: number;
   title: string;
   description: string;
+}
+
+function toSoftDeletedList(row: {
+  id: number;
+  title: string | null;
+  description: string | null;
+}): SoftDeletedList {
+  return {
+    id: Number(row.id),
+    title: String(row.title ?? ""),
+    description: String(row.description ?? ""),
+  };
 }
 
 /** Look up a soft-deleted list inside the caller's scope (for the undo notice). */
@@ -327,12 +326,7 @@ export async function getDeletedListInfoById(
   if (!Number.isInteger(id) || id < 1) {
     return null;
   }
-  const values: unknown[] = [id];
-  let ownerClause = "";
-  if (scopeUserId !== undefined) {
-    values.push(scopeUserId);
-    ownerClause = ` AND user_id = $2`;
-  }
+  const { values, ownerClause } = listOwnerScope(id, scopeUserId);
   const result = await getPool().query<{
     id: number;
     title: string | null;
@@ -344,14 +338,7 @@ export async function getDeletedListInfoById(
     values,
   );
   const row = result.rows[0];
-  if (!row) {
-    return null;
-  }
-  return {
-    id: Number(row.id),
-    title: String(row.title ?? ""),
-    description: String(row.description ?? ""),
-  };
+  return row ? toSoftDeletedList(row) : null;
 }
 
 export async function softDeleteList(
@@ -362,12 +349,7 @@ export async function softDeleteList(
     return null;
   }
   return withTransaction(async (client) => {
-    const values: unknown[] = [id];
-    let ownerClause = "";
-    if (scopeUserId !== undefined) {
-      values.push(scopeUserId);
-      ownerClause = " AND user_id = $2";
-    }
+    const { values, ownerClause } = listOwnerScope(id, scopeUserId);
     const existing = await client.query<{ id: number; title: string | null; description: string | null }>(
       `SELECT id, title, description
        FROM lists
@@ -386,15 +368,11 @@ export async function softDeleteList(
        WHERE id = $1${ownerClause} AND deleted_at IS NULL`,
       updateValues,
     );
-    return {
-      id: Number(row.id),
-      title: String(row.title ?? ""),
-      description: String(row.description ?? ""),
-    };
+    return toSoftDeletedList(row);
   });
 }
 
-export type RestoreListResult = "restored" | "already_active" | "not_found";
+type RestoreListResult = "restored" | "already_active" | "not_found";
 
 export async function restoreList(
   id: number,
@@ -404,12 +382,7 @@ export async function restoreList(
     return "not_found";
   }
   return withTransaction(async (client) => {
-    const values: unknown[] = [id];
-    let ownerClause = "";
-    if (scopeUserId !== undefined) {
-      values.push(scopeUserId);
-      ownerClause = " AND user_id = $2";
-    }
+    const { values, ownerClause } = listOwnerScope(id, scopeUserId);
     const existing = await client.query<{ id: number; deleted_at: string | number | null }>(
       `SELECT id, deleted_at
        FROM lists
@@ -448,25 +421,11 @@ export async function copyList(
     return null;
   }
   return withTransaction(async (client) => {
-    const values: unknown[] = [id];
-    let ownerClause = "";
-    if (scopeUserId !== undefined) {
-      values.push(scopeUserId);
-      ownerClause = " AND user_id = $2";
-    }
-    const existing = await client.query<ListDbRow>(
-      `SELECT ${LIST_COLUMNS}
-       FROM lists
-       WHERE id = $1${ownerClause} AND deleted_at IS NULL
-       FOR UPDATE`,
-      values,
-    );
-    const row = existing.rows[0];
-    if (!row) {
+    const source = await lockListRow(client, id, scopeUserId);
+    if (!source) {
       return null;
     }
-    const source = parseListRow(row);
-    const baseTitle = source.title.trim() || source.description.trim() || "Liste";
+    const baseTitle = listLabel(source.title, source.description, "Liste");
     const now = Date.now();
     const copied = source.list.map(cloneItemWithFreshId);
     const created = await client.query<ListDbRow>(

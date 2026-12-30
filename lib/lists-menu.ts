@@ -23,7 +23,7 @@ export function nextMenuFocusIndex(
   return nextFocusIndex(length, current, key);
 }
 
-export type MenuSearchValue = string | ReadonlyArray<string>;
+type MenuSearchValue = string | ReadonlyArray<string>;
 
 function searchValuesMatch(value: MenuSearchValue, lower: string): boolean {
   const values = typeof value === "string" ? [value] : value;

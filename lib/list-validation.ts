@@ -9,7 +9,7 @@ import {
   type ListStateInput,
 } from "@/lib/list-types";
 
-export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
+type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -141,8 +141,13 @@ function readOptionalItems(body: Record<string, unknown>): ParseResult<ListItemI
   return parseListItemsInput(body.items);
 }
 
-/** Validate a create payload: a non-empty title or description is required. */
-export function parseListCreateInput(body: Record<string, unknown>): ParseResult<ListStateInput> {
+interface ListInputFields {
+  title: string | undefined;
+  description: string | undefined;
+  items: ListItemInput[] | undefined;
+}
+
+function readListInputFields(body: Record<string, unknown>): ParseResult<ListInputFields> {
   const title = readOptionalText(body, "title", "Title", LIST_TITLE_MAX_LENGTH);
   if (!title.ok) {
     return title;
@@ -160,8 +165,20 @@ export function parseListCreateInput(body: Record<string, unknown>): ParseResult
   if (!items.ok) {
     return items;
   }
-  const titleValue = title.value ?? "";
-  const descriptionValue = description.value ?? "";
+  return {
+    ok: true,
+    value: { title: title.value, description: description.value, items: items.value },
+  };
+}
+
+/** Validate a create payload: a non-empty title or description is required. */
+export function parseListCreateInput(body: Record<string, unknown>): ParseResult<ListStateInput> {
+  const parsed = readListInputFields(body);
+  if (!parsed.ok) {
+    return parsed;
+  }
+  const titleValue = parsed.value.title ?? "";
+  const descriptionValue = parsed.value.description ?? "";
   if (!titleValue.trim() && !descriptionValue.trim()) {
     return { ok: false, error: "A title or description is required." };
   }
@@ -170,31 +187,19 @@ export function parseListCreateInput(body: Record<string, unknown>): ParseResult
     value: {
       title: titleValue,
       description: descriptionValue,
-      items: items.value ?? [],
+      items: parsed.value.items ?? [],
     },
   };
 }
 
 /** Validate a partial patch payload: at least one known field is required. */
 export function parseListPatchInput(body: Record<string, unknown>): ParseResult<ListPatchInput> {
-  const title = readOptionalText(body, "title", "Title", LIST_TITLE_MAX_LENGTH);
-  if (!title.ok) {
-    return title;
+  const parsed = readListInputFields(body);
+  if (!parsed.ok) {
+    return parsed;
   }
-  const description = readOptionalText(
-    body,
-    "description",
-    "Description",
-    LIST_DESCRIPTION_MAX_LENGTH,
-  );
-  if (!description.ok) {
-    return description;
-  }
-  const items = readOptionalItems(body);
-  if (!items.ok) {
-    return items;
-  }
-  if (title.value === undefined && description.value === undefined && items.value === undefined) {
+  const { title, description, items } = parsed.value;
+  if (title === undefined && description === undefined && items === undefined) {
     return {
       ok: false,
       error: "At least title, description or items is required.",
@@ -203,9 +208,9 @@ export function parseListPatchInput(body: Record<string, unknown>): ParseResult<
   return {
     ok: true,
     value: {
-      ...(title.value !== undefined ? { title: title.value } : {}),
-      ...(description.value !== undefined ? { description: description.value } : {}),
-      ...(items.value !== undefined ? { items: items.value } : {}),
+      ...(title !== undefined ? { title } : {}),
+      ...(description !== undefined ? { description } : {}),
+      ...(items !== undefined ? { items } : {}),
     },
   };
 }

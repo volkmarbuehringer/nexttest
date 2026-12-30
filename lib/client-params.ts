@@ -1,7 +1,8 @@
 import {
   CLIENT_PAGE_SIZE,
   CLIENT_STATUS_FILTERS,
-  isClientSortColumn,
+  normalizeClientOrder,
+  normalizeClientSort,
   type ClientSortColumn,
   type ClientSortDirection,
   type ClientStatusFilter,
@@ -44,14 +45,6 @@ function parseClientsOffset(raw: string | null | undefined): number {
   return Number.isSafeInteger(value) && value > 0 ? value : 0;
 }
 
-function parseClientsSort(raw: string | null | undefined): ClientSortColumn {
-  return isClientSortColumn(raw) ? raw : DEFAULT_CLIENTS_GRID_STATE.sort;
-}
-
-function parseClientsOrder(raw: string | null | undefined): ClientSortDirection {
-  return raw === "asc" || raw === "desc" ? raw : DEFAULT_CLIENTS_GRID_STATE.order;
-}
-
 function parseClientsFilter(raw: string | null | undefined): string {
   return raw?.trim() ?? "";
 }
@@ -67,8 +60,8 @@ function parseClientsStatusFilter(
 function parseParams(params: URLSearchParams): ClientsGridState {
   return {
     offset: parseClientsOffset(params.get("offset")),
-    sort: parseClientsSort(params.get("sort")),
-    order: parseClientsOrder(params.get("order")),
+    sort: normalizeClientSort(params.get("sort")),
+    order: normalizeClientOrder(params.get("order")),
     filter: parseClientsFilter(params.get("filter")),
     status: parseClientsStatusFilter(params.get("status")),
   };
@@ -103,7 +96,7 @@ export function parseClientsGridStateFromFormData(formData: FormData): ClientsGr
   );
 }
 
-export interface GridStateFormEntry {
+interface GridStateFormEntry {
   name: "_offset" | "_sort" | "_order" | "_filter" | "_status";
   value: string;
 }

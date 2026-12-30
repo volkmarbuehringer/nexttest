@@ -1,4 +1,4 @@
-import type { ListSummary } from "@/lib/list-types";
+import { listLabel, type ListSummary } from "@/lib/list-types";
 
 export const SIDEBAR_SUGGESTION_LIMIT = 20;
 
@@ -9,7 +9,7 @@ export function deriveSidebarSuggestions(
   const seen = new Set<string>();
   const suggestions: string[] = [];
   for (const entry of entries) {
-    const label = entry.title.trim() || entry.description.trim();
+    const label = listLabel(entry.title, entry.description, "");
     if (!label || seen.has(label)) continue;
     seen.add(label);
     suggestions.push(label);

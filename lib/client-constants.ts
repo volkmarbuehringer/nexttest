@@ -43,10 +43,18 @@ export function isClientStatus(value: unknown): value is ClientStatus {
   return typeof value === "string" && (CLIENT_STATUSES as readonly string[]).includes(value);
 }
 
-export function isClientSortColumn(value: unknown): value is ClientSortColumn {
+function isClientSortColumn(value: unknown): value is ClientSortColumn {
   return (
     typeof value === "string" && (CLIENT_SORTABLE_FIELDS as readonly string[]).includes(value)
   );
+}
+
+export function normalizeClientSort(value: unknown): ClientSortColumn {
+  return isClientSortColumn(value) ? value : "registered";
+}
+
+export function normalizeClientOrder(value: unknown): ClientSortDirection {
+  return value === "asc" || value === "desc" ? value : "desc";
 }
 
 /** Normalizes legacy status casing so "active" cannot render or toggle as inactive. */

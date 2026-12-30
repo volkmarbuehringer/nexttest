@@ -1,10 +1,9 @@
 import "server-only";
 import {
   CLIENT_PAGE_SIZE,
-  isClientSortColumn,
   isClientStatus,
-  type ClientSortColumn,
-  type ClientSortDirection,
+  normalizeClientOrder,
+  normalizeClientSort,
   type ClientStatus,
   type ClientStatusFilter,
 } from "@/lib/client-constants";
@@ -21,12 +20,6 @@ import { ensureSchema } from "@/lib/schema";
 import { escapeLikePattern } from "@/lib/sql";
 import type { Client, ClientListResult } from "@/lib/types";
 import { ValidationError } from "@/lib/validation";
-
-export type {
-  Client,
-  ClientListResult,
-} from "@/lib/types";
-export type { ClientFormInput } from "@/lib/client-validation";
 
 type ClientRow = {
   id: number;
@@ -47,7 +40,7 @@ type UpdateField = {
   value: string | number;
 };
 
-export interface ListClientsOptions {
+interface ListClientsOptions {
   offset?: number;
   pageSize?: number;
   sort?: string;
@@ -126,14 +119,6 @@ function normalizeOffset(value: number | undefined): number {
   return value !== undefined && Number.isSafeInteger(value) && value > 0 ? value : 0;
 }
 
-function normalizeSort(value: string | undefined): ClientSortColumn {
-  return isClientSortColumn(value) ? value : "registered";
-}
-
-function normalizeOrder(value: string | undefined): ClientSortDirection {
-  return value === "asc" || value === "desc" ? value : "desc";
-}
-
 function isUniqueViolation(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -147,8 +132,8 @@ function isUniqueViolation(error: unknown): boolean {
 export async function listClients(options: ListClientsOptions = {}): Promise<ClientListResult> {
   const offset = normalizeOffset(options.offset);
   const pageSize = normalizePageSize(options.pageSize);
-  const sort = normalizeSort(options.sort);
-  const order = normalizeOrder(options.order);
+  const sort = normalizeClientSort(options.sort);
+  const order = normalizeClientOrder(options.order);
   const where = buildClientsWhere({
     ...(options.filter !== undefined ? { filter: options.filter } : {}),
     ...(options.status !== undefined ? { status: options.status } : {}),
@@ -294,7 +279,7 @@ export async function softDeleteClient(id: unknown): Promise<Client | null> {
   return row ? toClient(row) : null;
 }
 
-export type RestoreClientResult = "restored" | "already-active" | "not-found";
+type RestoreClientResult = "restored" | "already-active" | "not-found";
 
 /** Clears a soft-delete tombstone. Repeating the restore is an idempotent success. */
 export async function restoreClient(id: unknown): Promise<RestoreClientResult> {

@@ -169,7 +169,7 @@ function NestedRowMenu({ child, index, total, menuOpen, store }: NestedMenuButto
   );
 }
 
-export interface ListsNestedListProps {
+interface ListsNestedListProps {
   parentId: string;
   parentLabel: string;
   items: ListItem[];

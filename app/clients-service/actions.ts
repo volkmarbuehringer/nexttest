@@ -2,13 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { ClientFormState } from "@/lib/action-state";
+import { GENERIC_ACTION_ERROR, type ClientFormState } from "@/lib/action-state";
 import { requireAdmin } from "@/lib/auth";
-import {
-  GENERIC_CLIENT_ACTION_ERROR,
-  parseDesiredStatus,
-  validationState,
-} from "@/lib/client-action-helpers";
+import { parseDesiredStatus, validationState } from "@/lib/client-action-helpers";
 import {
   CLIENTS_SERVICE_PATH,
   buildClientsHrefForPath,
@@ -89,7 +85,7 @@ export async function createServiceClientAction(
       });
     }
     console.error("Create client via service failed:", error);
-    return { values: rawValues, fieldErrors: {}, formError: GENERIC_CLIENT_ACTION_ERROR };
+    return { values: rawValues, fieldErrors: {}, formError: GENERIC_ACTION_ERROR };
   }
 
   revalidateClientsService();
@@ -124,7 +120,7 @@ export async function updateServiceClientAction(
       return redirect(clientsServiceHref(gridState, { flash: "not-found" }));
     }
     console.error("Load client via service failed:", error);
-    return { values: rawValues, fieldErrors: {}, formError: GENERIC_CLIENT_ACTION_ERROR };
+    return { values: rawValues, fieldErrors: {}, formError: GENERIC_ACTION_ERROR };
   }
 
   const data = parsed.value;
@@ -148,7 +144,7 @@ export async function updateServiceClientAction(
       });
     }
     console.error("Update client via service failed:", error);
-    return { values: rawValues, fieldErrors: {}, formError: GENERIC_CLIENT_ACTION_ERROR };
+    return { values: rawValues, fieldErrors: {}, formError: GENERIC_ACTION_ERROR };
   }
 
   revalidateClientsService();

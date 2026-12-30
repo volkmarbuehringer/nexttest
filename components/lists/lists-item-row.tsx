@@ -28,7 +28,7 @@ import {
 } from "@/lib/lists-state";
 import type { ListsItemEditDraft, ListsStore } from "@/lib/lists-store";
 
-export interface ListsItemRowProps {
+interface ListsItemRowProps {
   item: ListItem;
   store: ListsStore;
   /** Present only for the row currently being edited. */

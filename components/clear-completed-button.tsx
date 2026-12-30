@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { clearCompletedAction } from "@/app/actions";
+import { GENERIC_ACTION_ERROR } from "@/lib/action-state";
 
 interface ClearCompletedButtonProps {
   completedCount: number;
@@ -20,7 +21,7 @@ export function ClearCompletedButton({ completedCount }: ClearCompletedButtonPro
           setError(result.error);
         }
       } catch {
-        setError("Something went wrong. Please try again.");
+        setError(GENERIC_ACTION_ERROR);
       }
     });
   }

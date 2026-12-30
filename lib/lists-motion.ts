@@ -71,7 +71,7 @@ export function rowExitKeyframes(): Keyframe[] {
   ];
 }
 
-export interface AnimatableElement {
+interface AnimatableElement {
   animate: (
     keyframes: Keyframe[],
     options: KeyframeAnimationOptions,

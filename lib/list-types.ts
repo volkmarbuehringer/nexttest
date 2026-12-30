@@ -10,13 +10,19 @@ export const MAX_LIST_NESTING_DEPTH = 5;
 
 export const UNTITLED_LIST_LABEL = "Unbenannte Liste";
 
-export interface ListItem {
-  id: string;
+/** Display label for a list: trimmed title, else trimmed description, else fallback. */
+export function listLabel(
+  title: string,
+  description: string,
+  fallback: string = UNTITLED_LIST_LABEL,
+): string {
+  return title.trim() || description.trim() || fallback;
+}
+
+interface ListItemFields {
   label: string;
   /** Present only for a copied list snapshot; absent means a normal text item. */
   kind?: "list";
-  /** Copied source-list item snapshot (present when `kind === "list"`). */
-  items?: ListItem[];
   done?: boolean;
   priority?: ItemPriority;
   due?: string;
@@ -24,16 +30,15 @@ export interface ListItem {
   updatedAt?: number;
 }
 
-export interface ListItemInput {
+export interface ListItem extends ListItemFields {
+  id: string;
+  /** Copied source-list item snapshot (present when `kind === "list"`). */
+  items?: ListItem[];
+}
+
+export interface ListItemInput extends ListItemFields {
   id?: string;
-  label: string;
-  kind?: "list";
   items?: ListItemInput[];
-  done?: boolean;
-  priority?: ItemPriority;
-  due?: string;
-  tags?: string[];
-  updatedAt?: number;
 }
 
 export interface ListRow {
@@ -64,17 +69,13 @@ export interface ListState {
   updated_at: number;
 }
 
-export interface ListStateInput {
-  title?: string;
-  description?: string;
-  items?: ListItemInput[];
-}
-
 export interface ListPatchInput {
   title?: string;
   description?: string;
   items?: ListItemInput[];
 }
+
+export type ListStateInput = ListPatchInput;
 
 const SIDEBAR_SORTS = ["recent", "name", "count"] as const;
 

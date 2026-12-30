@@ -1,5 +1,7 @@
 import type { ClientFieldErrors } from "@/lib/client-validation";
 
+export const GENERIC_ACTION_ERROR = "Something went wrong. Please try again.";
+
 export interface CreateTodoState {
   error: string | null;
   title: string;

@@ -10,23 +10,13 @@ import {
 } from "react";
 import { deleteTodoAction, renameTodoAction, toggleTodoAction } from "@/app/actions";
 import { PencilIcon, TrashIcon } from "@/components/icons";
-import type { ActionResult } from "@/lib/action-state";
+import { GENERIC_ACTION_ERROR, type ActionResult } from "@/lib/action-state";
+import { formatShortDate } from "@/lib/date-format";
 import type { Todo } from "@/lib/types";
 import { MAX_TITLE_LENGTH } from "@/lib/validation";
 
 interface TodoItemProps {
   todo: Todo;
-}
-
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-function formatCreatedAt(isoDate: string): string {
-  return dateFormatter.format(new Date(isoDate));
 }
 
 export function TodoItem({ todo }: TodoItemProps) {
@@ -54,7 +44,7 @@ export function TodoItem({ todo }: TodoItemProps) {
           setError(result.error);
         }
       } catch {
-        setError("Something went wrong. Please try again.");
+        setError(GENERIC_ACTION_ERROR);
       }
     });
   }
@@ -164,7 +154,7 @@ export function TodoItem({ todo }: TodoItemProps) {
                 {todo.title}
               </p>
               <p className="mt-0.5 text-xs text-muted">
-                Added <time dateTime={todo.createdAt}>{formatCreatedAt(todo.createdAt)}</time>
+                Added <time dateTime={todo.createdAt}>{formatShortDate(todo.createdAt)}</time>
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">

@@ -7,10 +7,9 @@ import {
   getTodoCounts,
   listTodos,
   updateTodo,
-  ValidationError,
 } from "@/lib/todos";
 import type { AuthUser, TodoFilter } from "@/lib/types";
-import { MAX_TITLE_LENGTH, MAX_TODO_ID } from "@/lib/validation";
+import { MAX_TITLE_LENGTH, MAX_TODO_ID, ValidationError } from "@/lib/validation";
 import { closeTestPool, getSeededUser, resetTodosTable } from "./helpers/database";
 
 let user: AuthUser;

@@ -14,6 +14,7 @@ import {
   type ClientsGridState,
   type ClientsHrefExtras,
 } from "@/lib/client-params";
+import { formatShortDate } from "@/lib/date-format";
 import type { ClientRow } from "@/lib/types";
 
 type ClientFormAction = (formData: FormData) => Promise<void>;
@@ -32,21 +33,6 @@ interface ClientsGridProps {
   loadError?: string | undefined;
   deleteAction?: ClientFormAction | undefined;
   toggleAction?: ClientFormAction | undefined;
-}
-
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-function formatRegistered(epochMs: number): string {
-  const date = new Date(epochMs);
-  if (Number.isNaN(date.getTime())) {
-    return "—";
-  }
-  return dateFormatter.format(date);
 }
 
 const COLUMN_LABELS: Record<ClientSortColumn, string> = {
@@ -386,9 +372,9 @@ export function ClientsGrid({
                       <td
                         data-label="Registered"
                         className="whitespace-nowrap px-3 py-2.5 text-muted"
-                        title={formatRegistered(row.registered)}
+                        title={formatShortDate(row.registered)}
                       >
-                        {formatRegistered(row.registered)}
+                        {formatShortDate(row.registered)}
                       </td>
                     ) : null}
                     <ClientRowActions

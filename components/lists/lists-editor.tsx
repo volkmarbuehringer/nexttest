@@ -260,18 +260,7 @@ export function ListsEditor({
   const allTags = snapshot.editDraft !== null ? distinctTags(snapshot.items) : [];
   const view = snapshot.view;
   const selectedCount = snapshot.selectedItemIds.size;
-  const visibleItems = buildVisibleItems(
-    snapshot.items,
-    {
-      query: view.query,
-      status: view.status,
-      hideDone: view.hideDone,
-      sort: view.sort,
-      reverse: view.reverse,
-      shuffleOrder: view.shuffleOrder,
-    },
-    snapshot.clock,
-  );
+  const visibleItems = buildVisibleItems(snapshot.items, view, snapshot.clock);
   const visibleIds = visibleItems.map((item) => item.id);
   const statusCounts = countItemsByStatus(
     filterItems(snapshot.items, view.query),

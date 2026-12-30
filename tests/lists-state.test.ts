@@ -43,7 +43,7 @@ import {
   toggleNestedItemDone,
   toggleSelected,
 } from "@/lib/lists-state";
-import type { ListItem } from "@/lib/lists-state";
+import type { ListItem } from "@/lib/list-types";
 
 function item(id: string, label: string, rest: Partial<ListItem> = {}): ListItem {
   return { id, label, ...rest };

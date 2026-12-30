@@ -1,6 +1,6 @@
 import "server-only";
 import { getUserFromRequest } from "@/lib/auth";
-import { jsonError } from "@/lib/http";
+import { AUTH_REQUIRED_ERROR, jsonError } from "@/lib/http";
 import {
   LIST_SUMMARY_DEFAULT_LIMIT,
   LIST_SUMMARY_MAX_LIMIT,
@@ -17,7 +17,6 @@ import { getListSummaries } from "@/lib/lists";
 import { toListState, type ListRow } from "@/lib/list-types";
 import type { AuthUser } from "@/lib/types";
 
-const AUTH_REQUIRED_ERROR = "Authentication required.";
 const ORIGIN_REJECTED_ERROR = "Cross-origin request rejected.";
 export const INVALID_ID_ERROR = "Invalid list ID.";
 export const LIST_NOT_FOUND_ERROR = "List not found.";
@@ -77,7 +76,7 @@ function isSameOriginRequest(request: Request): boolean {
   return true;
 }
 
-export type AuthResult =
+type AuthResult =
   | { ok: true; user: AuthUser }
   | { ok: false; response: Response };
 
@@ -95,7 +94,7 @@ export async function requireListRequestAuth(
   return { ok: true, user };
 }
 
-export interface ParsedIfMatch {
+interface ParsedIfMatch {
   ok: boolean;
   value?: number;
   error?: string;
@@ -130,20 +129,21 @@ export function parseRequiredIfMatch(
   return { ok: true, value };
 }
 
-/** Serialize a list with its optimistic-concurrency ETag. */
-export function listStateResponse(row: ListRow, status = 200): Response {
+function listStateJson(row: ListRow, status: number): Response {
   return Response.json(toListState(row), {
     status,
     headers: { ETag: String(row.updated_at) },
   });
 }
 
+/** Serialize a list with its optimistic-concurrency ETag. */
+export function listStateResponse(row: ListRow, status = 200): Response {
+  return listStateJson(row, status);
+}
+
 /** 409 payload carrying the current row (and its ETag) for conflict retries. */
 export function listConflictResponse(row: ListRow): Response {
-  return Response.json(toListState(row), {
-    status: 409,
-    headers: { ETag: String(row.updated_at) },
-  });
+  return listStateJson(row, 409);
 }
 
 /** Shared GET handler for `/api/lists` and `/api/lists/targets`. */

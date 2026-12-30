@@ -17,13 +17,16 @@ import type {
 const DEFAULT_BASE_URL = "http://localhost:8080";
 const REQUEST_TIMEOUT_MS = 5_000;
 
-export interface ServiceClient {
-  id: number;
+export interface ServiceClientInput {
   name: string;
   email: string;
   role: string;
   status: string;
   registered: number;
+}
+
+export interface ServiceClient extends ServiceClientInput {
+  id: number;
 }
 
 export interface ServiceClientsPage {
@@ -36,15 +39,7 @@ export interface ServiceClientsPage {
   };
 }
 
-export interface ServiceClientInput {
-  name: string;
-  email: string;
-  role: string;
-  status: string;
-  registered: number;
-}
-
-export interface ServiceClientListOptions {
+interface ServiceClientListOptions {
   page: number;
   pageSize: number;
   sort: ClientSortColumn;

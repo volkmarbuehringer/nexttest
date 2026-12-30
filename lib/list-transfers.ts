@@ -5,6 +5,7 @@ import { lockListRows, updateListItems } from "@/lib/list-row";
 import {
   LIST_ITEM_LABEL_MAX_LENGTH,
   UNTITLED_LIST_LABEL,
+  listLabel,
   type ListItem,
   type ListRow,
 } from "@/lib/list-types";
@@ -13,35 +14,35 @@ interface PreconditionOptions {
   expectedUpdatedAt?: number | undefined;
 }
 
-export type MergeResult =
+type MergeResult =
   | { ok: true; target: ListRow }
   | { ok: false; reason: "not_found" }
   | { ok: false; reason: "conflict"; current: ListRow }
   | { ok: false; reason: "same_list" }
   | { ok: false; reason: "empty_source" };
 
-export type CopyItemsResult =
+type CopyItemsResult =
   | { ok: true; target: ListRow; copied: number }
   | { ok: false; reason: "not_found" }
   | { ok: false; reason: "conflict"; current: ListRow }
   | { ok: false; reason: "same_list" }
   | { ok: false; reason: "item_not_found" };
 
-export type InsertListResult =
+type InsertListResult =
   | { ok: true; target: ListRow }
   | { ok: false; reason: "not_found" }
   | { ok: false; reason: "conflict"; current: ListRow }
   | { ok: false; reason: "same_list" }
   | { ok: false; reason: "empty_source" };
 
-export type MoveResult =
+type MoveResult =
   | { ok: true; source: ListRow; target: ListRow }
   | { ok: false; reason: "not_found" }
   | { ok: false; reason: "conflict"; current: ListRow }
   | { ok: false; reason: "same_list" }
   | { ok: false; reason: "item_not_found" };
 
-export type MoveItemsResult =
+type MoveItemsResult =
   | { ok: true; source: ListRow; target: ListRow; moved: number }
   | { ok: false; reason: "not_found" }
   | { ok: false; reason: "conflict"; current: ListRow }
@@ -172,10 +173,10 @@ export async function insertListIntoList(
       return { ok: false, reason: "empty_source" } as const;
     }
     const now = nextStamp(target, source);
-    const label = (
-      source.title.trim() ||
-      source.description.trim() ||
-      `${UNTITLED_LIST_LABEL} (#${sourceId})`
+    const label = listLabel(
+      source.title,
+      source.description,
+      `${UNTITLED_LIST_LABEL} (#${sourceId})`,
     ).slice(0, LIST_ITEM_LABEL_MAX_LENGTH);
     const snapshot: ListItem = {
       id: crypto.randomUUID(),

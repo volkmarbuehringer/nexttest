@@ -23,6 +23,7 @@ import { toListItems } from "@/lib/list-json";
 import {
   UNTITLED_LIST_LABEL,
   MAX_LIST_NESTING_DEPTH,
+  listLabel,
   type ListItem,
   type ListPatchInput,
   type ListState,
@@ -85,7 +86,7 @@ interface ListDraft {
   items: ListItem[];
 }
 
-export interface ListsItemUndo {
+interface ListsItemUndo {
   kind: UndoKind;
   items: ListItem[];
 }
@@ -95,7 +96,7 @@ export interface ListsItemEditDraft extends ItemEdit {
   id: string;
 }
 
-export type TargetPickerPurpose = "copy" | "move" | "insert";
+type TargetPickerPurpose = "copy" | "move" | "insert";
 
 interface ListsTargetPickerState {
   purpose: TargetPickerPurpose;
@@ -195,7 +196,7 @@ export interface ListsSnapshot {
   clock: number;
 }
 
-export interface ListsStoreOptions {
+interface ListsStoreOptions {
   api?: ListsApi;
   /** undefined resolves window.sessionStorage lazily; null disables drafts. */
   storage?: DraftStorage | null;
@@ -954,19 +955,7 @@ export class ListsStore {
   }
 
   #visibleItemsForView(): ListItem[] {
-    const view = this.#state.view;
-    return buildVisibleItems(
-      this.#state.items,
-      {
-        query: view.query,
-        status: view.status,
-        hideDone: view.hideDone,
-        sort: view.sort,
-        reverse: view.reverse,
-        shuffleOrder: view.shuffleOrder,
-      },
-      this.#now(),
-    );
+    return buildVisibleItems(this.#state.items, this.#state.view, this.#now());
   }
 
   toggleSelectAllVisible(): void {
@@ -1306,7 +1295,7 @@ export class ListsStore {
   }
 
   #sidebarLabel(entry: ListSummary): string {
-    return entry.title.trim() || entry.description.trim() || UNTITLED_LIST_LABEL;
+    return listLabel(entry.title, entry.description);
   }
 
   requestMergeLists(sourceId: number, targetId: number): void {
@@ -1314,8 +1303,7 @@ export class ListsStore {
     const sourceEntry = this.#state.sidebar.entries.find((entry) => entry.id === sourceId);
     const targetEntry = this.#state.sidebar.entries.find((entry) => entry.id === targetId);
     const activeId = this.#state.activeListId;
-    const activeLabel =
-      this.#state.title.trim() || this.#state.description.trim() || UNTITLED_LIST_LABEL;
+    const activeLabel = listLabel(this.#state.title, this.#state.description);
     const sourceName =
       sourceId === activeId
         ? activeLabel
@@ -1360,8 +1348,7 @@ export class ListsStore {
     const sourceEntry = this.#state.sidebar.entries.find((entry) => entry.id === sourceId);
     const targetEntry = this.#state.sidebar.entries.find((entry) => entry.id === targetId);
     const activeId = this.#state.activeListId;
-    const activeLabel =
-      this.#state.title.trim() || this.#state.description.trim() || UNTITLED_LIST_LABEL;
+    const activeLabel = listLabel(this.#state.title, this.#state.description);
     const resolvedSourceName =
       sourceName ??
       (sourceId === activeId
@@ -2077,10 +2064,10 @@ export class ListsStore {
   }
 
   #targetLabel(target: ListTarget): string {
-    return (
-      target.title.trim() ||
-      target.description.trim() ||
-      `${UNTITLED_LIST_LABEL} (#${target.id})`
+    return listLabel(
+      target.title,
+      target.description,
+      `${UNTITLED_LIST_LABEL} (#${target.id})`,
     );
   }
 
@@ -2434,11 +2421,8 @@ export class ListsStore {
     const entry = this.#state.sidebar.entries.find((item) => item.id === targetId);
     const label =
       targetName ??
-      (entry
-        ? entry.title.trim() || entry.description.trim() || UNTITLED_LIST_LABEL
-        : `Liste #${targetId}`);
-    const sourceName =
-      this.#state.title.trim() || this.#state.description.trim() || UNTITLED_LIST_LABEL;
+      (entry ? listLabel(entry.title, entry.description) : `Liste #${targetId}`);
+    const sourceName = listLabel(this.#state.title, this.#state.description);
     const count = this.#state.items.length;
     this.#update({
       confirmDialog: {
@@ -2865,11 +2849,6 @@ export class ListsStore {
     }
   }
 
-  retrySidebar(): void {
-    this.#update({ sidebar: { ...this.#state.sidebar, loading: true, error: "" } });
-    void this.refreshSidebar({ showLoading: false });
-  }
-
   applySidebarQuery(patch: { filter?: string; sort?: SidebarSort; size?: ListsSize }): void {
     const current = this.#state.sidebar;
     const filter = patch.filter !== undefined ? normalizeListsFilter(patch.filter) : current.filter;
@@ -3161,7 +3140,7 @@ export class ListsStore {
   startRename(id: number): void {
     const entry = this.#state.sidebar.entries.find((item) => item.id === id);
     if (!entry) return;
-    const label = entry.title.trim() || entry.description.trim() || UNTITLED_LIST_LABEL;
+    const label = listLabel(entry.title, entry.description);
     this.#update({ renameListId: id, renameValue: label });
   }
 
@@ -3181,9 +3160,7 @@ export class ListsStore {
     if (id === null) return;
     const value = this.#state.renameValue.trim();
     const entry = this.#state.sidebar.entries.find((item) => item.id === id);
-    const currentLabel = entry
-      ? entry.title.trim() || entry.description.trim() || UNTITLED_LIST_LABEL
-      : "";
+    const currentLabel = entry ? listLabel(entry.title, entry.description) : "";
     this.#update({ renameListId: null, renameValue: "" });
     if (!entry || !value || value === currentLabel) return;
     let outcome: PatchOutcome;

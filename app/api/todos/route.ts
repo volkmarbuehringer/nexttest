@@ -1,5 +1,5 @@
 import { getUserFromRequest } from "@/lib/auth";
-import { apiErrorResponse, jsonError, readJsonObject } from "@/lib/http";
+import { AUTH_REQUIRED_ERROR, apiErrorResponse, jsonError, readJsonObject } from "@/lib/http";
 import { createTodo, getTodoCounts, listTodos } from "@/lib/todos";
 import { TODO_FILTERS } from "@/lib/types";
 import { isTodoFilter } from "@/lib/validation";
@@ -10,7 +10,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const user = await getUserFromRequest(request);
     if (!user) {
-      return jsonError("Authentication required.", 401);
+      return jsonError(AUTH_REQUIRED_ERROR, 401);
     }
 
     const filterParam = new URL(request.url).searchParams.get("filter");
@@ -33,7 +33,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const user = await getUserFromRequest(request);
     if (!user) {
-      return jsonError("Authentication required.", 401);
+      return jsonError(AUTH_REQUIRED_ERROR, 401);
     }
 
     const parsed = await readJsonObject(request);

@@ -1,7 +1,6 @@
 import { parseIsoDateUtc } from "@/lib/client-validation";
 import type { ItemPriority, ListItem } from "@/lib/list-types";
 
-export type { ItemPriority, ListItem } from "@/lib/list-types";
 export type SortMode = "manual" | "az" | "done" | "due" | "updated";
 
 /** Nested list snapshots are containers, not tasks; inner text rows are tasks. */
@@ -337,7 +336,7 @@ export function sortItems(items: ListItem[], mode: SortMode): ListItem[] {
 
 export type StatusFilter = "all" | "open" | "done" | "overdue";
 
-export interface StatusCounts {
+interface StatusCounts {
   all: number;
   open: number;
   done: number;

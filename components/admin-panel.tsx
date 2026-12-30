@@ -1,11 +1,5 @@
 import { listUsersWithTodoCounts, requireAdmin } from "@/lib/auth";
-
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
+import { formatShortDate } from "@/lib/date-format";
 
 interface AdminStatProps {
   label: string;
@@ -49,7 +43,7 @@ export async function AdminPanel() {
                 <p className="mt-0.5 text-xs text-muted">
                   Joined{" "}
                   <time dateTime={user.createdAt}>
-                    {dateFormatter.format(new Date(user.createdAt))}
+                    {formatShortDate(user.createdAt)}
                   </time>
                 </p>
               </div>

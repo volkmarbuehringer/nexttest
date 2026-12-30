@@ -1,13 +1,13 @@
 import { getUserFromRequest } from "@/lib/auth";
-import { apiErrorResponse, jsonError, readJsonObject } from "@/lib/http";
-import { deleteTodo, getTodo, updateTodo, type UpdateTodoPatch } from "@/lib/todos";
+import { AUTH_REQUIRED_ERROR, apiErrorResponse, jsonError, readJsonObject } from "@/lib/http";
+import { deleteTodo, getTodo, updateTodo } from "@/lib/todos";
+import type { UpdateTodoPatch } from "@/lib/types";
 import { parseTodoId } from "@/lib/validation";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-const AUTH_REQUIRED_ERROR = "Authentication required.";
 const INVALID_ID_ERROR = "Invalid todo id.";
 const NOT_FOUND_ERROR = "Todo not found.";
 

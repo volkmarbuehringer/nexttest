@@ -78,6 +78,24 @@ export function listItemsArraySql(column: string): string {
   return `CASE WHEN jsonb_typeof(${column}) = 'array' THEN ${column} ELSE '[]'::jsonb END`;
 }
 
+function textItemWithId(
+  item: ListItem | ListItemInput,
+  id: string,
+  tags: string[] | undefined,
+): ListItem {
+  return {
+    id,
+    label: item.label,
+    ...(typeof item.done === "boolean" ? { done: item.done } : {}),
+    ...(item.priority != null ? { priority: item.priority } : {}),
+    ...(typeof item.due === "string" && item.due.length > 0 ? { due: item.due } : {}),
+    ...(tags !== undefined && tags.length > 0 ? { tags } : {}),
+    ...(typeof item.updatedAt === "number" && Number.isFinite(item.updatedAt)
+      ? { updatedAt: item.updatedAt }
+      : {}),
+  };
+}
+
 /** Deep-copy a stored item with fresh ids at every nesting level. */
 export function cloneItemWithFreshId(item: ListItem): ListItem {
   if (item.kind === "list") {
@@ -91,17 +109,11 @@ export function cloneItemWithFreshId(item: ListItem): ListItem {
         : {}),
     };
   }
-  return {
-    id: crypto.randomUUID(),
-    label: item.label,
-    ...(typeof item.done === "boolean" ? { done: item.done } : {}),
-    ...(item.priority != null ? { priority: item.priority } : {}),
-    ...(typeof item.due === "string" && item.due.length > 0 ? { due: item.due } : {}),
-    ...(Array.isArray(item.tags) && item.tags.length > 0 ? { tags: [...item.tags] } : {}),
-    ...(typeof item.updatedAt === "number" && Number.isFinite(item.updatedAt)
-      ? { updatedAt: item.updatedAt }
-      : {}),
-  };
+  return textItemWithId(
+    item,
+    crypto.randomUUID(),
+    Array.isArray(item.tags) ? [...item.tags] : undefined,
+  );
 }
 
 /**
@@ -127,16 +139,6 @@ export function normalizeListItems(items: ListItemInput[], depth = 0): ListItem[
           : {}),
       };
     }
-    return {
-      id,
-      label: item.label,
-      ...(typeof item.done === "boolean" ? { done: item.done } : {}),
-      ...(item.priority != null ? { priority: item.priority } : {}),
-      ...(typeof item.due === "string" && item.due.length > 0 ? { due: item.due } : {}),
-      ...(Array.isArray(item.tags) && item.tags.length > 0 ? { tags: item.tags } : {}),
-      ...(typeof item.updatedAt === "number" && Number.isFinite(item.updatedAt)
-        ? { updatedAt: item.updatedAt }
-        : {}),
-    };
+    return textItemWithId(item, id, Array.isArray(item.tags) ? item.tags : undefined);
   });
 }

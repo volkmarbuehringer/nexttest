@@ -31,6 +31,7 @@ import {
 } from "@/lib/lists-url";
 import {
   isSidebarSort,
+  listLabel,
   UNTITLED_LIST_LABEL,
   type ListSummary,
 } from "@/lib/list-types";
@@ -172,7 +173,7 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
   onMenuAction,
 }: ListsSidebarRowProps) {
   const [dragOver, setDragOver] = useState(false);
-  const displayName = entry.title.trim() || entry.description.trim();
+  const displayName = listLabel(entry.title, entry.description, "");
   const untitled = displayName === "";
   const label = untitled ? UNTITLED_LIST_LABEL : displayName;
   const percent =
