@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "next-bundle-optimizer": {
+      "commit": "bd558eea2fff8c6b709c7278d0a8a7c238018946",
+      "computedHash": "2533bd0b0834f4e7ea1c31999d82c19b6ed6fb5ae50eead35e0348b55555e7a8",
+      "skillPath": "skills/next-bundle-optimizer/SKILL.md",
+      "source": "vercel/next.js",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
