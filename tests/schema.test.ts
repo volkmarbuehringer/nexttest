@@ -75,6 +75,8 @@ describe("seed", () => {
       expect(applied.map((migration) => migration.version)).toEqual([
         "0001",
         "0002",
+        "0003",
+        "0004",
       ]);
 
       const beforeSeed = await scratch.query<{ nullable: string; unowned: number }>(

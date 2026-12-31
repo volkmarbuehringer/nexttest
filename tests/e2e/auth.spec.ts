@@ -5,7 +5,7 @@ test.describe("auth and role gates", () => {
   test("unauthenticated page requests redirect to /login and the API returns 401", async ({
     request,
   }) => {
-    for (const path of ["/", "/admin", "/clients", "/clients-service", "/lists"]) {
+    for (const path of ["/", "/admin", "/admin/upload", "/clients", "/clients-service", "/lists"]) {
       const response = await request.get(path, { maxRedirects: 0 });
       expect(response.status(), `GET ${path}`).toBe(307);
       const location = response.headers()["location"];
@@ -30,6 +30,7 @@ test.describe("auth and role gates", () => {
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link", { name: "Lists", exact: true })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Uploads", exact: true })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Clients", exact: true })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Clients (Service)", exact: true })).toHaveCount(
       0,
@@ -38,6 +39,9 @@ test.describe("auth and role gates", () => {
     await page.goto("/admin");
     await expect(page).toHaveURL((url) => url.pathname === "/");
     await expect(page.getByRole("heading", { level: 1, name: "Todos" })).toBeVisible();
+
+    await page.goto("/admin/upload");
+    await expect(page).toHaveURL((url) => url.pathname === "/");
 
     await page.goto("/clients");
     await expect(page).toHaveURL((url) => url.pathname === "/");
@@ -58,6 +62,7 @@ test.describe("auth and role gates", () => {
 
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link", { name: "Admin", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Uploads", exact: true })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Clients", exact: true })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Clients (Service)", exact: true })).toBeVisible();
 

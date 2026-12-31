@@ -38,7 +38,7 @@ export default async function globalSetup(): Promise<void> {
   await testClient.connect();
   try {
     await testClient.query(
-      "DROP TABLE IF EXISTS schema_migrations, lists, clients, todos, sessions, users CASCADE",
+      "DROP TABLE IF EXISTS schema_migrations, uploads, lists, clients, todos, sessions, users CASCADE",
     );
   } finally {
     await testClient.end();

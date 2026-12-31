@@ -58,6 +58,9 @@ export async function Navbar() {
                   <Link href="/admin" className={NAV_LINK_CLASS}>
                     Admin
                   </Link>
+                  <Link href="/admin/upload" className={NAV_LINK_CLASS}>
+                    Uploads
+                  </Link>
                 </>
               ) : null}
               <span

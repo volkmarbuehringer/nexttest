@@ -23,7 +23,7 @@ export default async function globalSetup(): Promise<void> {
   try {
     // Keep the seeded accounts; reset per-run application data so every smoke
     // run starts from the same state.
-    await client.query("TRUNCATE TABLE todos, sessions, clients, lists RESTART IDENTITY");
+    await client.query("TRUNCATE TABLE todos, sessions, clients, lists, uploads RESTART IDENTITY");
   } finally {
     await client.end();
   }

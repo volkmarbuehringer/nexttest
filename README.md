@@ -9,6 +9,7 @@ A full-stack Todo CRUD app with password authentication, built with **Next.js 16
 - Per-user todos: lists, counts, toggles, edits, deletes, and "Clear completed" are scoped to the signed-in account
 - Navbar with navigation, signed-in email + role badge, role-gated **Admin** link, **Log out**, and a light/dark theme toggle
 - `/admin` for admins only: lists both accounts with per-user todo counts
+- `/admin/upload` for admins only: upload multiple files (stored as PostgreSQL `BYTEA`), search/sort/filter/paginate the newest-first list (type tabs with counts, page size 15), download as an attachment, and delete; same file-type/size/count limits as remix3test's `/admin/uploads`
 - `/clients` for admins only: PostgreSQL-backed client directory copied from the `newapp` database, with server-side pagination, sorting, search, status tabs, inline create/edit panels, soft delete with undo/restore, and activate/deactivate actions
 - `/clients-service` for admins only: copy of `/clients` backed by the Go clients webservice (same service contract as remix3test's `/admin/clients-service`), with the same grid, search, sorting, status tabs, inline create/edit panels, hard delete, and activate/deactivate actions
 - Unauthenticated page visits redirect to `/login`; API requests without a valid session return `401`
@@ -119,7 +120,9 @@ CREATE TABLE IF NOT EXISTS lists (
 
 The local `todo_app` database was populated once from `newapp.clients` (614,300 rows). Fresh databases only get the empty table and indexes. `lists` mirrors remix3test's schema (soft-delete tombstone, optional owner); `newapp.lists` rows have not been copied into `todo_app`.
 
-Databases created before auth existed are upgraded in place: migration `0001` adds `todos.user_id` nullable, then `npm run db:seed` assigns any legacy rows to the admin account and restores `NOT NULL`. Migration `0002` adds the `sessions(expires_at)` cleanup index.
+Databases created before auth existed are upgraded in place: migration `0001` adds `todos.user_id` nullable, then `npm run db:seed` assigns any legacy rows to the admin account and restores `NOT NULL`. Migration `0002` adds the `sessions(expires_at)` cleanup index. Migration `0003` adds the `uploads` table (`id`, `filename`, `mime_type`, `size`, `data BYTEA`, `uploaded_by`, `created_at`) with created-at and owner indexes for `/admin/upload`; migration `0004` adds `pg_trgm` GIN indexes on `uploads.filename` and `uploads.mime_type` for grid search.
+
+`POST /api/admin/uploads` requires an admin session, same-origin request, multipart body, and a valid `Content-Length` (missing/invalid returns `411`; reverse proxies must preserve it). Next's `FormData` parser buffers the whole request before validation, so the declared request cap is `20 × 50 MB + 1 MB` (~1 GB) and a maximum batch can use roughly twice that in memory; use a streaming parser or lower caps for internet-facing deployments.
 
 ## Run
 
@@ -139,8 +142,8 @@ npm start
 - **Passwords:** `node:crypto` scrypt (`N=16384, r=8, p=1`, 16-byte random salt, 64-byte key), stored as `scrypt$N$r$p$saltHex$hashHex`; verified with `timingSafeEqual`.
 - **Sessions:** 256-bit random token in an `HttpOnly`, `SameSite=Lax`, `Path=/` cookie named `todo_session`, valid for 7 days. Only the SHA-256 hash of the token is stored in `sessions`. Logout deletes the database session and clears the cookie.
 - **Cookie security:** `AUTH_COOKIE_SECURE=true|false` overrides; otherwise Secure is on in production and off in development. Use `true` behind HTTPS.
-- **Page gate:** `proxy.ts` redirects requests to `/`, `/admin`, `/clients`, `/clients-service`, and `/lists` to `/login` when the session cookie is absent (fast check only). Real validation happens on the server via `getCurrentUser` / `requireUser` / `requireAdmin`.
-- **Authorization:** every todo query in `lib/todos.ts` requires `userId` and filters by `user_id`, so one account cannot read or mutate another's todos (API returns `404` for another user's todo id). `/admin`, `/clients`, and `/clients-service` require the `admin` role (`requireAdmin`); regular users are redirected to `/`.
+- **Page gate:** `proxy.ts` redirects requests to `/`, `/admin` (including `/admin/upload`), `/clients`, `/clients-service`, and `/lists` to `/login` when the session cookie is absent (fast check only). Real validation happens on the server via `getCurrentUser` / `requireUser` / `requireAdmin`.
+- **Authorization:** every todo query in `lib/todos.ts` requires `userId` and filters by `user_id`, so one account cannot read or mutate another's todos (API returns `404` for another user's todo id). `/admin`, `/admin/upload`, `/clients`, and `/clients-service` require the `admin` role (`requireAdmin`); regular users are redirected to `/`. Upload route handlers (`POST /api/admin/uploads`, `GET /api/admin/uploads/:id/download`) also require an admin session and return `401`/`403` otherwise, and the upload `POST` rejects cross-origin requests.
 - **Login errors:** generic `Invalid email or password.` for both unknown email and wrong password; unknown emails still pay one scrypt hash to reduce timing differences.
 - **API:** every `/api/todos` endpoint requires the session cookie and returns `401 { "error": "Authentication required." }` otherwise.
 
@@ -176,6 +179,7 @@ There is no registration or password reset. Failed logins are limited in-process
 | `/login` | Public (signed-in visitors redirect to `/`) | Email/password form, inline error state |
 | `/` | Any signed-in user | Navbar, add form, counts, filters, the user's todos, clear completed |
 | `/admin` | Admin only | Two account cards with role, join date, and per-user todo counts |
+| `/admin/upload` | Admin only | Multi-file upload form and paginated list with search, sortable columns, type filter tabs with counts, download, and delete actions (PostgreSQL `BYTEA` storage) |
 | `/clients` | Admin only | Paginated, sortable, searchable client grid with inline create/edit, soft delete + undo, and status toggle |
 | `/clients-service` | Admin only | Same client grid and forms backed by the Go clients webservice (hard delete, no undo) |
 | `/lists` | Any signed-in user | Sidebar + editor workspace (see [Lists (`/lists`)](#lists-lists)); admins see all lists, normal users only their own |
@@ -200,14 +204,20 @@ There is no registration or password reset. Failed logins are limited in-process
 - `tests/lists-api.test.ts` — client fetch adapter against a stubbed `fetch`: response parsing, If-Match/409 conflicts, error mapping, target search, insert-list, copy/move/merge transfers, copy-list and keepalive PATCH
 - `tests/lists-store.test.ts` — client workspace store with a fake API, fake timers and fake sessionStorage: autosave debounce/fast saves, single in-flight save, drift rebase, conflict reload/overwrite, metadata edit drafts, nested list operations, target picker debounce/abort, insert-list, bulk selection/actions, copy/move/merge/duplicate transfers, row menu state, visible-order stepping, single-item move, drafts, create, navigation, sidebar queries, delete/undo/restore, rename, keepalive, popstate, server-state adoption, and slice subscription isolation/clock ticks
 - `tests/lists-page.test.ts` — server `/lists` loader against PostgreSQL: ownership scope, default-open, sizing/paging/filter/sort, ids selection, undo notice lookup
+- `tests/upload-validation.test.ts` — upload allowlist/MIME-pair validation, size/count limits, error codes, id parsing, byte/MIME formatting, and safe attachment `Content-Disposition`
+- `tests/upload-params.test.ts` — pure `/admin/upload` grid URL/form state: filter/kind/sort/order/page parsing, whitelists, href builders, and hidden form-field round-trips
+- `tests/uploads.test.ts` — uploads data layer against real PostgreSQL: BYTEA round-trip, newest-first metadata listing, search/kind filters and counts, sorting, pagination/clamping, validation skips, counting, and delete
+- `tests/api-admin-uploads.test.ts` — upload/download route handlers in-process: admin/origin/Content-Type checks, size cap, valid/partial/invalid batches, redirect codes, attachment headers, and `401`/`403`/`400`/`404` cases
+- `tests/admin-upload-actions.test.ts` — delete server action: state-preserving redirect, invalid/missing id, already-deleted row, and data-layer failure paths
 - `tests/schema.test.ts` — migration ordering/version sync, migration and seed idempotency, and legacy pre-auth todos upgrade on a scratch database
 - `tests/e2e/auth.spec.ts` — unauthenticated redirects and API `401`, regular-user role gates, admin access to `/admin` and `/clients`, logout
 - `tests/e2e/todos.spec.ts` — add, complete, and delete a todo through the UI
 - `tests/e2e/lists.spec.ts` — list creation/autosave across reload, item delete undo, two-tab `409` conflict and reload, cross-list item move, list delete/restore undo, keyboard grab-mode reorder, and drag-and-drop reorder
+- `tests/e2e/admin-upload.spec.ts` — admin uploads/downloads/deletes a text file, and searches, sorts, filters by type tab, and paginates a 16-file batch through the UI
 
-The test database comes from `TEST_DATABASE_URL` (or `<DATABASE_URL database>_test`); its name must contain `test` or the runner refuses to use it. `tests/global-setup.ts` creates the test database through the `postgres` maintenance database if missing and drops `schema_migrations, lists, clients, todos, sessions, users` before each run, then applies all migrations and runs the seed command, so schema creation and seed-account hashing are exercised from scratch. `SEED_*` variables from `.env.local` are passed to the test workers. Each test truncates `todos` and `sessions` (`RESTART IDENTITY`) while keeping the two seed users; client tests truncate `clients`; list tests truncate `lists`. The suite currently has 368 tests across 18 files.
+The test database comes from `TEST_DATABASE_URL` (or `<DATABASE_URL database>_test`); its name must contain `test` or the runner refuses to use it. `tests/global-setup.ts` creates the test database through the `postgres` maintenance database if missing and drops `schema_migrations, uploads, lists, clients, todos, sessions, users` before each run, then applies all migrations and runs the seed command, so schema creation and seed-account hashing are exercised from scratch. `SEED_*` variables from `.env.local` are passed to the test workers. Each test truncates `todos` and `sessions` (`RESTART IDENTITY`) while keeping the two seed users; client tests truncate `clients`; list tests truncate `lists`; upload tests truncate `uploads`. The suite currently has 407 tests across 23 files.
 
-The Playwright suite (`playwright.config.ts`) builds the app, runs the migration/seed CLIs against the test database, truncates `todos`, `sessions`, `clients`, and `lists` (keeping the seeded users; `E2E_DATABASE_URL` can override the test database, which must still contain `test`), then serves the production build on `http://127.0.0.1:3100` (`E2E_PORT` overrides the port) and runs Chromium with one worker. Install the browser once locally with `npx playwright install chromium`.
+The Playwright suite (`playwright.config.ts`) builds the app, runs the migration/seed CLIs against the test database, truncates `todos`, `sessions`, `clients`, `lists`, and `uploads` (keeping the seeded users; `E2E_DATABASE_URL` can override the test database, which must still contain `test`), then serves the production build on `http://127.0.0.1:3100` (`E2E_PORT` overrides the port) and runs Chromium with one worker. Install the browser once locally with `npx playwright install chromium`.
 
 CI runs on GitHub Actions (`.github/workflows/ci.yml`) with a PostgreSQL service: `npm ci`, lint, typecheck, migration/seed CLI smoke, the Vitest suite, Playwright Chromium installation, and `npm run test:e2e` (which builds the app); Playwright reports/traces are uploaded on failure.
 

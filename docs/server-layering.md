@@ -61,4 +61,5 @@ these layers; existing files can move incrementally, one feature at a time.
 | Lists | `app/api/lists/**`, `app/lists/actions.ts` | `lib/lists.ts`, `lib/list-transfers.ts` | `lib/list-row.ts`, `lib/db.ts` |
 | Clients (DB) | `app/clients/actions.ts`, `app/clients/page.tsx` | `lib/clients.ts` | `lib/db.ts` |
 | Clients (service) | `app/clients-service/actions.ts`, `app/clients-service/page.tsx` | `lib/clients-service.ts` | external HTTP |
+| Uploads | `app/admin/upload/page.tsx`, `app/admin/upload/actions.ts`, `app/api/admin/uploads/**` | `lib/uploads.ts`, `lib/upload-http.ts` | `lib/db.ts`, `lib/upload-validation.ts`, `lib/upload-params.ts`, `db/migrations/0003_uploads.sql` + `0004_upload_search_indexes.sql` |
 | Auth | `app/login/page.tsx`, `app/actions.ts`, `proxy.ts` | `lib/auth.ts` | `lib/db.ts` |
