@@ -13,7 +13,7 @@ export default function ClientsPage({ searchParams }: PageProps<"/clients">) {
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-10 sm:px-6 sm:py-14">
       <script dangerouslySetInnerHTML={{ __html: VIEWPORT_BOOTSTRAP_SCRIPT }} />
       <header className="flex flex-col gap-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Admin</p>
+        <p className="eyebrow text-accent">Admin</p>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Clients</h1>
         <p className="text-sm text-muted sm:text-base">
           Browse, search, and manage the client directory.

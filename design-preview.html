@@ -1,0 +1,1634 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Todos Design System · Preview</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("todo-design-preview-theme");
+        if (saved === "light" || saved === "dark") {
+          document.documentElement.dataset.theme = saved;
+        }
+      } catch (error) {
+        /* Storage may be unavailable; OS theme still applies. */
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: light-dark(#f5f6f8, #09090b);
+      --foreground: light-dark(#18181b, #fafafa);
+      --surface: light-dark(#ffffff, #141417);
+      --surface-muted: light-dark(#eceef2, #232327);
+      --muted: light-dark(#52525b, #a1a1aa);
+      --border: light-dark(#e2e4e9, #2c2c33);
+      --control-border: light-dark(#80818f, #70707f);
+      --overlay: rgb(0 0 0 / 0.4);
+      --accent: light-dark(#4f46e5, #818cf8);
+      --accent-hover: light-dark(#4338ca, #a5b4fc);
+      --accent-foreground: light-dark(#ffffff, #0b0b12);
+      --success: light-dark(#15803d, #4ade80);
+      --warning: light-dark(#92400e, #fbbf24);
+      --warning-surface: light-dark(#fef3c7, #3a2710);
+      --danger: light-dark(#b91c1c, #fca5a5);
+      --danger-surface: light-dark(#fee2e2, #3b1518);
+      --danger-foreground: light-dark(#ffffff, #0b0b12);
+      --ring: light-dark(#6366f1, #a5b4fc);
+
+      --font-sans: "Geist", "Geist Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+      --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+      --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+      --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+      --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+      --shadow-tooltip: 0 4px 12px rgb(0 0 0 / 0.18);
+
+      --radius-md: 6px;
+      --radius-lg: 8px;
+      --radius-xl: 12px;
+      --radius-2xl: 16px;
+      --z-menu: 30;
+      --z-tooltip: 1200;
+    }
+
+    :root[data-theme="light"] { color-scheme: light; }
+    :root[data-theme="dark"] { color-scheme: dark; }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; }
+    svg { flex-shrink: 0; }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: 16px;
+      top: -60px;
+      z-index: 2000;
+      padding: 10px 14px;
+      border-radius: var(--radius-lg);
+      background: var(--accent);
+      color: var(--accent-foreground);
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: top 120ms ease;
+    }
+    .skip-link:focus { top: 12px; }
+
+    .wrap {
+      width: min(1120px, calc(100% - 32px));
+      margin-inline: auto;
+    }
+
+    /* ── Top bar ─────────────────────────────────────────────────────────── */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 56px;
+      padding-block: 8px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      color: var(--foreground);
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      text-decoration: none;
+      border-radius: var(--radius-lg);
+    }
+    .brand span { color: var(--accent); }
+    .topbar-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .topnav {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .topnav::-webkit-scrollbar { display: none; }
+    .topnav a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      padding: 0 10px;
+      border-radius: var(--radius-lg);
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 500;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: color 150ms ease, background-color 150ms ease;
+    }
+    .topnav a:hover { background: var(--surface-muted); color: var(--foreground); }
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      border: 1px solid var(--control-border);
+      border-radius: var(--radius-lg);
+      background: var(--background);
+      color: var(--muted);
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+    .theme-toggle:hover { background: var(--surface-muted); color: var(--foreground); }
+    .theme-toggle .sun { display: none; }
+    :root[data-theme="dark"] .theme-toggle .sun { display: block; }
+    :root[data-theme="dark"] .theme-toggle .moon { display: none; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme]) .theme-toggle .sun { display: block; }
+      :root:not([data-theme]) .theme-toggle .moon { display: none; }
+    }
+
+    /* ── Page header ─────────────────────────────────────────────────────── */
+    main { flex: 1; }
+    .hero { padding: 56px 0 32px; }
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+    }
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 44px);
+      line-height: 1.1;
+      font-weight: 600;
+      letter-spacing: -0.035em;
+    }
+    .lead {
+      max-width: 62ch;
+      margin: 14px 0 0;
+      color: var(--muted);
+      font-size: 16px;
+    }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 28px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .meta-pill strong { color: var(--foreground); font-weight: 600; }
+
+    .section { padding: 28px 0 8px; scroll-margin-top: 72px; }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 8px 24px;
+      margin-bottom: 16px;
+    }
+    .section-head h2 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.3;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+    }
+    .section-head p {
+      margin: 4px 0 0;
+      max-width: 68ch;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .section-index {
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .grid { display: grid; gap: 16px; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .card {
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-2xl);
+      background: var(--surface);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card h3 {
+      margin: 0 0 4px;
+      font-size: 18px;
+      line-height: 1.5;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+    }
+    .card-sub { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .card-head h3 { margin: 0; }
+    .card-head p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+
+    code, .mono { font-family: var(--font-mono); }
+    .code-chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 22px;
+      padding: 1px 7px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface-muted);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    /* ── Color swatches ──────────────────────────────────────────────────── */
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 10px;
+    }
+    .swatch {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      padding: 10px;
+      border: 1px solid var(--control-border);
+      border-radius: var(--radius-xl);
+      background: var(--background);
+      color: inherit;
+      text-align: left;
+      transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+    }
+    .swatch:hover {
+      border-color: var(--accent);
+      background: var(--surface);
+      transform: translateY(-1px);
+    }
+    .swatch-chip {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+    }
+    .swatch-body { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+    .swatch-name { font-size: 13px; font-weight: 600; }
+    .swatch-var { overflow: hidden; color: var(--muted); font-family: var(--font-mono); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
+    .swatch-hex { color: var(--muted); font-family: var(--font-mono); font-size: 11px; }
+
+    .color-cols { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-top: 16px; }
+
+    .contrast-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .contrast-table th {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-align: left;
+      text-transform: uppercase;
+    }
+    .contrast-table td { padding: 7px 6px; border-bottom: 1px solid var(--border); }
+    .contrast-table tr:last-child td { border-bottom: 0; }
+    .contrast-table code { font-size: 11px; color: var(--muted); }
+    .ratio { font-variant-numeric: tabular-nums; font-weight: 600; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 22px;
+      padding: 1px 8px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+    .badge-neutral { background: var(--surface-muted); color: var(--muted); }
+    .badge-success { background: var(--surface-muted); color: var(--success); }
+    .badge-accent { border-color: transparent; background: var(--accent); color: var(--accent-foreground); font-weight: 600; }
+    .badge-danger { border-color: var(--danger); background: var(--danger-surface); color: var(--danger); }
+    .badge-warning { border-color: var(--warning); background: var(--warning-surface); color: var(--warning); }
+    .badge-role { padding: 1px 8px; background: var(--accent); color: var(--accent-foreground); font-size: 10px; font-weight: 600; letter-spacing: 0.025em; text-transform: uppercase; }
+
+    .principles { display: flex; flex-direction: column; gap: 10px; }
+    .principle {
+      display: flex;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .principle:last-child { border-bottom: 0; padding-bottom: 0; }
+    .principle-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+      border-radius: var(--radius-md);
+      background: var(--surface-muted);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .principle p { margin: 0; color: var(--muted); font-size: 13px; }
+    .principle p strong { color: var(--foreground); font-weight: 600; }
+
+    /* ── Typography ──────────────────────────────────────────────────────── */
+    .specimen-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .specimen {
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      background: var(--background);
+      min-width: 0;
+    }
+    .specimen-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px 8px;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .specimen-meta code { color: var(--muted); }
+    .specimen p { margin: 0; overflow-wrap: anywhere; }
+    .type-display { font-size: 36px; line-height: 40px; font-weight: 600; letter-spacing: -0.025em; }
+    .type-title { font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.025em; }
+    .type-heading { font-size: 18px; line-height: 28px; font-weight: 600; letter-spacing: -0.025em; }
+    .type-sub { font-size: 16px; line-height: 24px; font-weight: 600; }
+    .type-body { font-size: 16px; line-height: 24px; }
+    .type-compact { font-size: 14px; line-height: 20px; }
+    .type-label { font-size: 14px; line-height: 20px; font-weight: 500; }
+    .type-meta { color: var(--muted); font-size: 12px; line-height: 16px; }
+    .type-eyebrow { color: var(--accent); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; }
+    .type-mono { font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
+    .span-2 { grid-column: span 2; }
+
+    /* ── Spacing, radius, elevation, breakpoints ─────────────────────────── */
+    .space-list { display: flex; flex-direction: column; gap: 7px; }
+    .space-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 10px; }
+    .space-label { color: var(--muted); font-family: var(--font-mono); font-size: 11px; }
+    .space-track { display: flex; align-items: center; min-height: 14px; }
+    .space-bar { width: var(--w); min-width: 3px; height: 10px; border-radius: 999px; background: var(--accent); }
+
+    .radius-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    .radius-sample { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; text-align: center; }
+    .radius-box {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--foreground);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .elevation-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .elevation-sample { display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 11px; }
+    .elevation-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 64px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      background: var(--surface);
+      color: var(--foreground);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .elevation-box.sm { box-shadow: var(--shadow-sm); }
+    .elevation-box.md { box-shadow: var(--shadow-md); }
+    .elevation-box.lg { box-shadow: var(--shadow-lg); }
+    .elevation-box.xl { box-shadow: var(--shadow-xl); }
+
+    .breakpoint-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .breakpoint { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--background); font-size: 11px; }
+    .breakpoint strong { color: var(--foreground); font-family: var(--font-mono); font-size: 11px; }
+    .breakpoint span { color: var(--muted); }
+
+    /* ── Buttons / inputs ────────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 20px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-xl);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1;
+      text-decoration: none;
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
+    }
+    .btn.primary { background: var(--accent); color: var(--accent-foreground); }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn.secondary { border-color: var(--control-border); background: var(--background); color: var(--foreground); font-weight: 500; }
+    .btn.secondary:hover:not(:disabled) { background: var(--surface-muted); }
+    .btn.compact { min-height: 40px; padding: 0 12px; border-radius: var(--radius-lg); font-size: 14px; }
+    .btn.small { min-height: 36px; padding: 0 10px; border-radius: var(--radius-lg); font-size: 12px; }
+    .btn.danger-filled { background: var(--danger); color: var(--danger-foreground); font-weight: 600; }
+    .btn.danger-filled:hover:not(:disabled) { opacity: 0.9; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn.icon {
+      width: 44px;
+      min-height: 44px;
+      padding: 0;
+      border-color: transparent;
+      border-radius: var(--radius-xl);
+      background: transparent;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .btn.icon:hover:not(:disabled) { background: var(--surface-muted); color: var(--foreground); }
+    .btn.icon.danger:hover:not(:disabled) { background: var(--danger-surface); color: var(--danger); }
+    .btn.icon.compact { width: 40px; min-height: 40px; border-radius: var(--radius-lg); }
+    .demo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .demo-row + .demo-row { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field + .field { margin-top: 14px; }
+    .field label { font-size: 14px; font-weight: 500; }
+    .input {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 14px;
+      border: 1px solid var(--control-border);
+      border-radius: var(--radius-xl);
+      background: var(--background);
+      color: var(--foreground);
+      font-size: 16px;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .input::placeholder { color: var(--muted); opacity: 1; }
+    .input:focus { border-color: var(--accent); }
+    .input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+    .input.search { min-height: 40px; padding: 0 12px; border-radius: var(--radius-xl); font-size: 14px; }
+    .input.compact { min-height: 36px; padding: 0 10px; border-radius: var(--radius-lg); font-size: 14px; }
+    .input[aria-invalid="true"] { border-color: var(--danger); }
+    .hint, .error, .status-line { margin: 0; font-size: 12px; line-height: 16px; }
+    .hint { color: var(--muted); }
+    .error { color: var(--danger); font-weight: 500; }
+    .status-line { min-height: 16px; color: var(--success); font-weight: 500; }
+    .check-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; }
+    .check-row input, .task-item input[type="checkbox"] { accent-color: var(--accent); }
+    .demo-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    @media (min-width: 640px) { .input { font-size: 14px; } }
+
+    /* ── Tasks demo ──────────────────────────────────────────────────────── */
+    .count-pill { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 9px; border-radius: 999px; background: var(--surface-muted); color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
+    .tab-rail { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: var(--radius-xl); background: var(--surface-muted); }
+    .tab {
+      display: inline-flex;
+      flex: 1;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: var(--radius-lg);
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 500;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+    .tab:hover { background: color-mix(in srgb, var(--surface) 60%, transparent); color: var(--foreground); }
+    .tab[aria-pressed="true"] { background: var(--surface); color: var(--foreground); box-shadow: var(--shadow-sm); }
+    .task-tabs { margin-bottom: 12px; }
+    .task-tabs .tab { flex: 0 1 auto; }
+    .add-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .add-row .input { flex: 1; min-width: 0; }
+    .task-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .task-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      background: var(--background);
+      transition: background-color 150ms ease, opacity 150ms ease, transform 150ms ease;
+    }
+    .task-item[hidden] { display: none; }
+    .task-item label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
+    .task-item input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; }
+    .task-item .task-text { font-size: 15px; line-height: 24px; overflow-wrap: anywhere; }
+    .task-item.done .task-text { color: var(--muted); text-decoration: line-through; }
+    .task-item.removing { opacity: 0; transform: translateX(6px); }
+    .task-empty { margin: 0; padding: 24px 12px; border: 1px dashed var(--border); border-radius: var(--radius-xl); color: var(--muted); font-size: 13px; text-align: center; }
+
+    /* ── Badges / alerts / table ─────────────────────────────────────────── */
+    .chip-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .chip-wrap + .chip-wrap { margin-top: 12px; }
+    .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-xl); font-size: 14px; font-weight: 500; }
+    .banner + .banner { margin-top: 8px; }
+    .banner.danger { background: var(--danger-surface); color: var(--danger); }
+    .banner.warning { background: var(--warning-surface); color: var(--warning); }
+    .banner.neutral { background: var(--surface-muted); color: var(--foreground); font-weight: 400; }
+    .banner span { min-width: 0; flex: 1; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-xl); }
+    .data-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px; text-align: left; }
+    .data-table thead { background: var(--surface-muted); }
+    .data-table th { padding: 10px 12px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.025em; text-transform: uppercase; }
+    .data-table td { padding: 10px 12px; }
+    .data-table tbody tr + tr td { border-top: 1px solid var(--border); }
+    .data-table .id { color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
+    .data-table .name { font-weight: 500; }
+    .data-table .email { color: var(--muted); }
+
+    /* ── Dialog / menu / tooltip ─────────────────────────────────────────── */
+    .dialog {
+      width: min(28rem, calc(100vw - 2rem));
+      margin: auto;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-2xl);
+      background: var(--surface);
+      color: var(--foreground);
+      box-shadow: var(--shadow-xl);
+    }
+    .dialog::backdrop { background: var(--overlay); }
+    .dialog-body { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+    .dialog h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+    .dialog p { margin: 0; color: var(--muted); font-size: 14px; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+    .menu-wrap { position: relative; display: inline-block; }
+    .menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      z-index: var(--z-menu);
+      width: 210px;
+      padding: 4px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      box-shadow: var(--shadow-lg);
+    }
+    .menu[hidden] { display: none; }
+    .menu-item {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      min-height: 40px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--foreground);
+      font-size: 14px;
+      text-align: left;
+      transition: background-color 150ms ease;
+    }
+    .menu-item:hover, .menu-item:focus-visible { background: var(--surface-muted); }
+    .menu-item.danger { color: var(--danger); }
+    .menu-item.danger:hover { background: var(--danger-surface); }
+
+    .tooltip-wrap { position: relative; display: inline-flex; }
+    .tooltip {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 8px);
+      z-index: var(--z-tooltip);
+      width: max-content;
+      max-width: min(18rem, calc(100vw - 2rem));
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--foreground);
+      color: var(--surface);
+      box-shadow: var(--shadow-tooltip);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.4;
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transform: translate(-50%, 4px);
+      transition: opacity 120ms ease, transform 120ms ease, visibility 0s linear 120ms;
+    }
+    .tooltip::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 100%;
+      width: 8px;
+      height: 8px;
+      background: var(--foreground);
+      transform: translate(-50%, -50%) rotate(45deg);
+    }
+    .tooltip-wrap:hover .tooltip,
+    .tooltip-wrap:focus-within .tooltip {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, 0);
+      transition-delay: 250ms, 250ms, 0s;
+    }
+
+    /* ── Motion demo ─────────────────────────────────────────────────────── */
+    .motion-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      background: var(--background);
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+    .motion-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--accent); }
+    .motion-note { margin: 10px 0 0; color: var(--muted); font-size: 12px; min-height: 16px; }
+
+    /* ── Toast / footer ──────────────────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      z-index: 2000;
+      max-width: calc(100vw - 32px);
+      padding: 9px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      background: var(--foreground);
+      color: var(--surface);
+      box-shadow: var(--shadow-tooltip);
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 8px);
+      transition: opacity 150ms ease, transform 150ms ease;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    footer {
+      margin-top: 48px;
+      padding: 24px 0 40px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
+    .footer-inner p { margin: 0; }
+    .footer-inner a { color: var(--accent); text-decoration: none; }
+    .footer-inner a:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+    @media (max-width: 900px) {
+      .color-cols, .grid-2 { grid-template-columns: 1fr; }
+      .grid-3 { grid-template-columns: 1fr; }
+      .specimen-grid { grid-template-columns: 1fr; }
+      .span-2 { grid-column: auto; }
+      .elevation-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .hero { padding-top: 36px; }
+      .topnav { display: none; }
+      .card { padding: 16px; }
+      .radius-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .add-row { flex-direction: column; }
+      .add-row .btn { width: 100%; }
+      .btn.primary, .btn.secondary { width: 100%; }
+      .btn.compact, .btn.icon { width: auto; }
+      .demo-actions .btn { width: 100%; }
+      .tooltip { left: auto; right: 0; transform: translateY(4px); }
+      .tooltip::after { left: auto; right: 12px; transform: translateY(-50%) rotate(45deg); }
+      .tooltip-wrap:hover .tooltip,
+      .tooltip-wrap:focus-within .tooltip { transform: translateY(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        transition-delay: 0s !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top" aria-label="Todos design system preview">Todos<span>.</span></a>
+      <div class="topbar-right">
+        <nav class="topnav" aria-label="Preview sections">
+          <a href="#color">Color</a>
+          <a href="#type">Typography</a>
+          <a href="#layout">Layout</a>
+          <a href="#components">Components</a>
+          <a href="#motion">Motion</a>
+        </nav>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode">
+          <svg class="moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
+          <svg class="sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap" id="top">
+      <header class="hero">
+        <p class="eyebrow">Design system · v1.0</p>
+        <h1>Calm, legible, keyboard-first.</h1>
+        <p class="lead">A quiet light/dark system built from semantic CSS tokens in <code>app/globals.css</code>: cool-neutral surfaces, one indigo accent, Geist typography, and accessible interaction recipes shared across todos, lists, and clients.</p>
+        <div class="hero-meta">
+          <span class="meta-pill"><strong>18</strong> semantic colors</span>
+          <span class="meta-pill"><strong>2</strong> themes via <code>light-dark()</code></span>
+          <span class="meta-pill"><strong>5</strong> radius steps</span>
+          <span class="meta-pill"><strong>5</strong> responsive contracts</span>
+          <span class="meta-pill">v1.1 · audit score <strong>9.0 / 10</strong></span>
+        </div>
+      </header>
+
+      <!-- FOUNDATIONS / COLOR -->
+      <section class="section" id="color" aria-labelledby="color-title">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Foundations</p>
+            <h2 id="color-title">Color</h2>
+            <p>Every component color resolves through one of these semantic variables. Click a swatch to copy its <code>var(--token)</code>.</p>
+          </div>
+          <span class="section-index">01 / 06</span>
+        </div>
+
+        <div class="swatch-grid" id="swatch-grid">
+          <button class="swatch" type="button" data-token="background"><span class="swatch-chip" style="background: var(--background)"></span><span class="swatch-body"><span class="swatch-name">background</span><span class="swatch-var">--background</span><span class="swatch-hex" data-hex-for="--background">…</span></span></button>
+          <button class="swatch" type="button" data-token="foreground"><span class="swatch-chip" style="background: var(--foreground)"></span><span class="swatch-body"><span class="swatch-name">foreground</span><span class="swatch-var">--foreground</span><span class="swatch-hex" data-hex-for="--foreground">…</span></span></button>
+          <button class="swatch" type="button" data-token="surface"><span class="swatch-chip" style="background: var(--surface)"></span><span class="swatch-body"><span class="swatch-name">surface</span><span class="swatch-var">--surface</span><span class="swatch-hex" data-hex-for="--surface">…</span></span></button>
+          <button class="swatch" type="button" data-token="surface-muted"><span class="swatch-chip" style="background: var(--surface-muted)"></span><span class="swatch-body"><span class="swatch-name">surface-muted</span><span class="swatch-var">--surface-muted</span><span class="swatch-hex" data-hex-for="--surface-muted">…</span></span></button>
+          <button class="swatch" type="button" data-token="muted"><span class="swatch-chip" style="background: var(--muted)"></span><span class="swatch-body"><span class="swatch-name">muted</span><span class="swatch-var">--muted</span><span class="swatch-hex" data-hex-for="--muted">…</span></span></button>
+          <button class="swatch" type="button" data-token="border"><span class="swatch-chip" style="background: var(--border)"></span><span class="swatch-body"><span class="swatch-name">border</span><span class="swatch-var">--border</span><span class="swatch-hex" data-hex-for="--border">…</span></span></button>
+          <button class="swatch" type="button" data-token="control-border"><span class="swatch-chip" style="background: var(--control-border)"></span><span class="swatch-body"><span class="swatch-name">control-border</span><span class="swatch-var">--control-border</span><span class="swatch-hex" data-hex-for="--control-border">…</span></span></button>
+          <button class="swatch" type="button" data-token="overlay"><span class="swatch-chip" style="background: var(--overlay)"></span><span class="swatch-body"><span class="swatch-name">overlay</span><span class="swatch-var">--overlay</span><span class="swatch-hex">rgb(0 0 0 / 0.4)</span></span></button>
+          <button class="swatch" type="button" data-token="accent"><span class="swatch-chip" style="background: var(--accent)"></span><span class="swatch-body"><span class="swatch-name">accent</span><span class="swatch-var">--accent</span><span class="swatch-hex" data-hex-for="--accent">…</span></span></button>
+          <button class="swatch" type="button" data-token="accent-hover"><span class="swatch-chip" style="background: var(--accent-hover)"></span><span class="swatch-body"><span class="swatch-name">accent-hover</span><span class="swatch-var">--accent-hover</span><span class="swatch-hex" data-hex-for="--accent-hover">…</span></span></button>
+          <button class="swatch" type="button" data-token="accent-foreground"><span class="swatch-chip" style="background: var(--accent-foreground)"></span><span class="swatch-body"><span class="swatch-name">accent-foreground</span><span class="swatch-var">--accent-foreground</span><span class="swatch-hex" data-hex-for="--accent-foreground">…</span></span></button>
+          <button class="swatch" type="button" data-token="success"><span class="swatch-chip" style="background: var(--success)"></span><span class="swatch-body"><span class="swatch-name">success</span><span class="swatch-var">--success</span><span class="swatch-hex" data-hex-for="--success">…</span></span></button>
+          <button class="swatch" type="button" data-token="warning"><span class="swatch-chip" style="background: var(--warning)"></span><span class="swatch-body"><span class="swatch-name">warning</span><span class="swatch-var">--warning</span><span class="swatch-hex" data-hex-for="--warning">…</span></span></button>
+          <button class="swatch" type="button" data-token="warning-surface"><span class="swatch-chip" style="background: var(--warning-surface)"></span><span class="swatch-body"><span class="swatch-name">warning-surface</span><span class="swatch-var">--warning-surface</span><span class="swatch-hex" data-hex-for="--warning-surface">…</span></span></button>
+          <button class="swatch" type="button" data-token="danger"><span class="swatch-chip" style="background: var(--danger)"></span><span class="swatch-body"><span class="swatch-name">danger</span><span class="swatch-var">--danger</span><span class="swatch-hex" data-hex-for="--danger">…</span></span></button>
+          <button class="swatch" type="button" data-token="danger-surface"><span class="swatch-chip" style="background: var(--danger-surface)"></span><span class="swatch-body"><span class="swatch-name">danger-surface</span><span class="swatch-var">--danger-surface</span><span class="swatch-hex" data-hex-for="--danger-surface">…</span></span></button>
+          <button class="swatch" type="button" data-token="danger-foreground"><span class="swatch-chip" style="background: var(--danger-foreground)"></span><span class="swatch-body"><span class="swatch-name">danger-foreground</span><span class="swatch-var">--danger-foreground</span><span class="swatch-hex" data-hex-for="--danger-foreground">…</span></span></button>
+          <button class="swatch" type="button" data-token="ring"><span class="swatch-chip" style="background: var(--ring)"></span><span class="swatch-body"><span class="swatch-name">ring</span><span class="swatch-var">--ring</span><span class="swatch-hex" data-hex-for="--ring">…</span></span></button>
+        </div>
+
+        <div class="color-cols">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Contrast</h3>
+                <p>WCAG 2.x ratios measured from the token values</p>
+              </div>
+              <span class="code-chip">AA ≥ 4.5</span>
+            </div>
+            <table class="contrast-table">
+              <thead>
+                <tr><th scope="col">Pair</th><th scope="col">Light</th><th scope="col">Dark</th><th scope="col">Use</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>foreground / background</code></td><td class="ratio">16.38</td><td class="ratio">19.06</td><td><span class="badge badge-success">AAA</span></td></tr>
+                <tr><td><code>muted / surface</code></td><td class="ratio">7.73</td><td class="ratio">7.17</td><td><span class="badge badge-success">AAA</span></td></tr>
+                <tr><td><code>accent / surface</code></td><td class="ratio">6.29</td><td class="ratio">6.16</td><td><span class="badge badge-success">AA</span></td></tr>
+                <tr><td><code>accent-fg / accent</code></td><td class="ratio">6.29</td><td class="ratio">6.57</td><td><span class="badge badge-success">AA</span></td></tr>
+                <tr><td><code>danger / danger-surface</code></td><td class="ratio">5.30</td><td class="ratio">8.47</td><td><span class="badge badge-success">AA</span></td></tr>
+                <tr><td><code>danger-fg / danger</code></td><td class="ratio">6.47</td><td class="ratio">10.33</td><td><span class="badge badge-success">AA</span></td></tr>
+                <tr><td><code>warning / warning-surface</code></td><td class="ratio">6.37</td><td class="ratio">8.51</td><td><span class="badge badge-success">AA</span></td></tr>
+                <tr><td><code>control-border / surface</code></td><td class="ratio">3.85</td><td class="ratio">3.78</td><td><span class="badge badge-success">non-text AA</span></td></tr>
+                <tr><td><code>border / surface</code></td><td class="ratio">1.27</td><td class="ratio">1.33</td><td><span class="badge badge-neutral">decorative</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Principles</h3>
+                <p>Restraint over decoration</p>
+              </div>
+            </div>
+            <div class="principles">
+              <div class="principle"><span class="principle-num">01</span><p><strong>Surfaces first.</strong> Canvas → card → recessed fill does the grouping; <code>border</code> stays decorative while <code>control-border</code> marks interactive boundaries.</p></div>
+              <div class="principle"><span class="principle-num">02</span><p><strong>One accent.</strong> Indigo is reserved for primary actions, links, focus, eyebrows, and the brand dot.</p></div>
+              <div class="principle"><span class="principle-num">03</span><p><strong>Theme by construction.</strong> All color tokens use <code>light-dark()</code>; components never carry raw hex values.</p></div>
+              <div class="principle"><span class="principle-num">04</span><p><strong>Keyboard parity.</strong> Global 2px focus ring, native dialogs, roving focus, and status announcements.</p></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TYPOGRAPHY -->
+      <section class="section" id="type" aria-labelledby="type-title">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Foundations</p>
+            <h2 id="type-title">Typography</h2>
+            <p>Geist for interface text, Geist Mono for IDs and shortcuts. Sizes and line heights mirror the Tailwind utilities used in the app.</p>
+          </div>
+          <span class="section-index">02 / 06</span>
+        </div>
+
+        <div class="specimen-grid">
+          <article class="specimen span-2">
+            <div class="specimen-meta"><code>display · text-3xl sm:text-4xl</code><span>30/36 → 36/40 · 600 · -0.025em</span></div>
+            <p class="type-display">Todos</p>
+          </article>
+          <article class="specimen">
+            <div class="specimen-meta"><code>title · text-2xl sm:text-3xl</code><span>30/36 · 600</span></div>
+            <p class="type-title">Weekend errands</p>
+          </article>
+          <article class="specimen">
+            <div class="specimen-meta"><code>heading · text-lg</code><span>18/28 · 600</span></div>
+            <p class="type-heading">New client</p>
+          </article>
+          <article class="specimen">
+            <div class="specimen-meta"><code>subheading · text-base</code><span>16/24 · 600</span></div>
+            <p class="type-sub">Delete selected items?</p>
+          </article>
+          <article class="specimen">
+            <div class="specimen-meta"><code>body lead · text-sm sm:text-base</code><span>14/20 → 16/24 · 400</span></div>
+            <p class="type-body">A focused list of what needs doing. Add a task, check it off, and keep moving.</p>
+          </article>
+          <article class="specimen">
+            <div class="specimen-meta"><code>body compact · text-sm</code><span>14/20 · 400</span></div>
+            <p class="type-compact">Client created. The directory has been updated with the new record.</p>
+          </article>
+          <article class="specimen">
+            <div class="specimen-meta"><code>label · text-sm font-medium</code><span>14/20 · 500</span></div>
+            <p class="type-label">Email address</p>
+          </article>
+          <article class="specimen">
+            <div class="specimen-meta"><code>eyebrow · text-xs uppercase</code><span>12/16 · 600 · 0.2em</span></div>
+            <p class="type-eyebrow">Tasks</p>
+          </article>
+          <article class="specimen">
+            <div class="specimen-meta"><code>meta · text-xs text-muted</code><span>12/16 · 400</span></div>
+            <p class="type-meta">Added Dec 31 · 2 open items</p>
+          </article>
+          <article class="specimen">
+            <div class="specimen-meta"><code>mono · font-mono text-xs</code><span>12/16 · Geist Mono</span></div>
+            <p class="type-mono">#1042 · Ctrl/Cmd + Z</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- LAYOUT -->
+      <section class="section" id="layout" aria-labelledby="layout-title">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Foundations</p>
+            <h2 id="layout-title">Spacing, shape &amp; layout</h2>
+            <p>A 4px base grid, a five-step radius scale, quiet elevation, and four explicit responsive contracts.</p>
+          </div>
+          <span class="section-index">03 / 06</span>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="card-head"><div><h3>Spacing scale</h3><p>4px base recurring rhythm</p></div></div>
+            <div class="space-list">
+              <div class="space-row"><span class="space-label">space-1 · 4</span><span class="space-track"><span class="space-bar" style="--w: 4px"></span></span></div>
+              <div class="space-row"><span class="space-label">space-2 · 8</span><span class="space-track"><span class="space-bar" style="--w: 8px"></span></span></div>
+              <div class="space-row"><span class="space-label">space-3 · 12</span><span class="space-track"><span class="space-bar" style="--w: 12px"></span></span></div>
+              <div class="space-row"><span class="space-label">space-4 · 16</span><span class="space-track"><span class="space-bar" style="--w: 16px"></span></span></div>
+              <div class="space-row"><span class="space-label">space-6 · 24</span><span class="space-track"><span class="space-bar" style="--w: 24px"></span></span></div>
+              <div class="space-row"><span class="space-label">space-8 · 32</span><span class="space-track"><span class="space-bar" style="--w: 32px"></span></span></div>
+              <div class="space-row"><span class="space-label">space-10 · 40</span><span class="space-track"><span class="space-bar" style="--w: 40px"></span></span></div>
+              <div class="space-row"><span class="space-label">space-12 · 48</span><span class="space-track"><span class="space-bar" style="--w: 48px"></span></span></div>
+              <div class="space-row"><span class="space-label">space-16 · 64</span><span class="space-track"><span class="space-bar" style="--w: 64px"></span></span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><div><h3>Radius</h3><p>Nested surfaces step one radius down</p></div></div>
+            <div class="radius-grid">
+              <span class="radius-sample"><span class="radius-box" style="--radius: var(--radius-md)">6</span>md</span>
+              <span class="radius-sample"><span class="radius-box" style="--radius: var(--radius-lg)">8</span>lg</span>
+              <span class="radius-sample"><span class="radius-box" style="--radius: var(--radius-xl)">12</span>xl</span>
+              <span class="radius-sample"><span class="radius-box" style="--radius: var(--radius-2xl)">16</span>2xl</span>
+              <span class="radius-sample"><span class="radius-box" style="--radius: 9999px">∞</span>full</span>
+            </div>
+            <div class="card-head" style="margin-top: 20px; margin-bottom: 10px;"><div><h3 style="font-size: 16px;">Elevation</h3><p>Shadow increases with floating layer</p></div></div>
+            <div class="elevation-grid">
+              <span class="elevation-sample"><span class="elevation-box sm">sm · card</span>surface</span>
+              <span class="elevation-sample"><span class="elevation-box md">md · menu</span>dropdown</span>
+              <span class="elevation-sample"><span class="elevation-box lg">lg · popover</span>more menu</span>
+              <span class="elevation-sample"><span class="elevation-box xl">xl · dialog</span>modal</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 16px;">
+          <div class="card-head"><div><h3>Layout &amp; breakpoints</h3><p>Content widths: 1152px directories · 672px todo/admin · 448px login · 384px empty-state copy</p></div></div>
+          <div class="breakpoint-list">
+            <span class="breakpoint"><strong>≤ 480px</strong><span>lists status tabs scroll</span></span>
+            <span class="breakpoint"><strong>≤ 640px</strong><span>stack add buttons; page gutters 16px</span></span>
+            <span class="breakpoint"><strong>≤ 768px</strong><span>clients table → cards; lists phone drawer</span></span>
+            <span class="breakpoint"><strong>≥ 769px</strong><span>lists two-column shell</span></span>
+            <span class="breakpoint"><strong>≤ 900px / hover: none</strong><span>compact list rows with inline menus</span></span>
+            <span class="breakpoint"><strong>≥ 901px + hover</strong><span>hover/focus row action clusters</span></span>
+            <span class="breakpoint"><strong>≥ 1024px</strong><span>clients side panel becomes sticky</span></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- COMPONENTS -->
+      <section class="section" id="components" aria-labelledby="components-title">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Patterns</p>
+            <h2 id="components-title">Components</h2>
+            <p>Canonical recipes from the app. Controls are live in this preview — toggle tasks, add a row, open the dialog, or test keyboard focus.</p>
+          </div>
+          <span class="section-index">04 / 06</span>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div><h3>Buttons</h3><p>Primary 44px forms · secondary 40px toolbars · icon actions</p></div>
+              <span class="code-chip">rounded-xl / lg</span>
+            </div>
+            <div class="demo-row">
+              <button class="btn primary" type="button" data-toast="Primary action pressed">Save task</button>
+              <button class="btn secondary" type="button" data-toast="Secondary action pressed">Cancel</button>
+              <button class="btn primary" type="button" disabled>Disabled</button>
+            </div>
+            <div class="demo-row">
+              <button class="btn primary compact" type="button" data-toast="Compact primary pressed">Add item</button>
+              <button class="btn secondary compact" type="button" data-toast="Compact secondary pressed">Log out</button>
+              <button class="btn danger-filled compact" type="button" data-toast="Destructive action pressed">Delete</button>
+              <button class="btn icon" type="button" aria-label="Edit task" data-toast="Edit pressed">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+              <span class="tooltip-wrap">
+                <button class="btn icon danger" type="button" aria-label="Delete task" aria-describedby="preview-tooltip" data-toast="Delete pressed">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                </button>
+                <span class="tooltip" id="preview-tooltip" role="tooltip">Delete task · 250ms delay</span>
+              </span>
+            </div>
+            <p class="motion-note">Hover or focus the trash icon to see the inverted tooltip (120ms fade, 250ms open delay).</p>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div><h3>Form fields</h3><p>Labels, hint, error, and focus treatment</p></div>
+              <span class="code-chip">min-h-11</span>
+            </div>
+            <form id="demo-form" novalidate>
+              <div class="field">
+                <label for="preview-email">Email</label>
+                <input class="input" id="preview-email" name="email" type="email" value="ada@example.com" autocomplete="email">
+                <p class="hint">We never share this address.</p>
+              </div>
+              <div class="field">
+                <label for="preview-project">Project name</label>
+                <input class="input" id="preview-project" name="project" type="text" placeholder="e.g. Q1 launch" aria-invalid="true" aria-describedby="preview-project-error">
+                <p class="error" id="preview-project-error">A project name is required.</p>
+              </div>
+              <label class="check-row"><input type="checkbox" checked> <span>Mark as completed</span></label>
+              <div class="demo-actions">
+                <button class="btn primary" type="submit">Save changes</button>
+                <button class="btn secondary compact" type="reset">Reset</button>
+              </div>
+              <p class="status-line" id="form-status" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div><h3>Tasks</h3><p>Card surface, filter rail, checkboxes, inline empty state</p></div>
+              <span class="count-pill" id="task-count">2 open</span>
+            </div>
+            <div class="tab-rail task-tabs" role="group" aria-label="Filter tasks">
+              <button class="tab" type="button" data-filter="all" aria-pressed="true">All</button>
+              <button class="tab" type="button" data-filter="open" aria-pressed="false">Open</button>
+              <button class="tab" type="button" data-filter="done" aria-pressed="false">Done</button>
+            </div>
+            <form class="add-row" id="task-add-form">
+              <label class="sr-only" for="task-new-title">New task</label>
+              <input class="input" id="task-new-title" name="title" type="text" placeholder="Add a task…" autocomplete="off">
+              <button class="btn primary compact" type="submit">Add task</button>
+            </form>
+            <ul class="task-list" id="task-list">
+              <li class="task-item" data-done="false">
+                <label><input type="checkbox"><span class="task-text">Review pull request #482</span></label>
+                <button class="btn icon compact" type="button" aria-label="Delete Review pull request #482" data-delete-task>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                </button>
+              </li>
+              <li class="task-item" data-done="false">
+                <label><input type="checkbox"><span class="task-text">Write release notes for v1.4</span></label>
+                <button class="btn icon compact" type="button" aria-label="Delete Write release notes for v1.4" data-delete-task>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                </button>
+              </li>
+              <li class="task-item done" data-done="true">
+                <label><input type="checkbox" checked><span class="task-text">Confirm database migration</span></label>
+                <button class="btn icon compact" type="button" aria-label="Delete Confirm database migration" data-delete-task>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                </button>
+              </li>
+            </ul>
+            <p class="task-empty" id="task-empty" hidden>No tasks in this view.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div><h3>Badges &amp; banners</h3><p>Status is always paired with text</p></div>
+              <span class="code-chip">rounded-full</span>
+            </div>
+            <div class="chip-wrap" aria-label="Priority and status badges">
+              <span class="badge badge-danger">High priority</span>
+              <span class="badge badge-warning">Medium priority</span>
+              <span class="badge badge-neutral">Low priority</span>
+              <span class="badge badge-success">Active</span>
+              <span class="badge badge-neutral">Inactive</span>
+              <span class="badge badge-accent">#work</span>
+              <span class="badge badge-role">Admin</span>
+            </div>
+            <div style="margin-top: 16px;">
+              <div class="banner danger" role="status"><span>Could not save the client. Please try again.</span><button class="btn secondary small" type="button" data-toast="Retry pressed">Retry</button></div>
+              <div class="banner warning" role="status"><span>Offline — changes are saved when the connection returns.</span></div>
+              <div class="banner neutral" role="status"><span>An unsaved draft was restored.</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-2" style="margin-top: 16px;">
+          <div class="card">
+            <div class="card-head">
+              <div><h3>Clients table</h3><p>Scrollable wrapper · muted header · status pills</p></div>
+              <span class="code-chip">rounded-xl</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <caption class="sr-only">Example clients</caption>
+                <thead>
+                  <tr><th scope="col">ID</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Status</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td class="id">#1042</td><td class="name">Ada Lovelace</td><td class="email">ada@example.com</td><td><span class="badge badge-success">Active</span></td></tr>
+                  <tr><td class="id">#1041</td><td class="name">Grace Hopper</td><td class="email">grace@example.com</td><td><span class="badge badge-neutral">Inactive</span></td></tr>
+                  <tr><td class="id">#1040</td><td class="name">Alan Turing</td><td class="email">alan@example.com</td><td><span class="badge badge-success">Active</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="motion-note">Below 768px the real app converts rows to labelled cards via CSS <code>data-label</code> pseudo-elements.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div><h3>Dialog &amp; menu</h3><p>Native dialog with backdrop · keyboard-restoring menu</p></div>
+              <span class="code-chip">shadow-xl / lg</span>
+            </div>
+            <div class="demo-row" style="align-items: center;">
+              <button class="btn primary compact" type="button" id="open-dialog">Open confirm dialog</button>
+              <div class="menu-wrap">
+                <button class="btn secondary compact" type="button" id="menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="demo-menu">More actions ▾</button>
+                <div class="menu" id="demo-menu" role="menu" aria-labelledby="menu-trigger" hidden>
+                  <button class="menu-item" type="button" role="menuitem" data-menu-action="Duplicate list">Duplicate list</button>
+                  <button class="menu-item" type="button" role="menuitem" data-menu-action="Copy selected items">Copy selected items</button>
+                  <button class="menu-item danger" type="button" role="menuitem" data-menu-action="Delete list">Delete list</button>
+                </div>
+              </div>
+            </div>
+            <div class="motion-note" style="margin-top: 14px;">
+              <p style="margin: 0 0 6px;">Dialog recipe</p>
+              <span class="code-chip">rounded-2xl · shadow-xl · backdrop rgb(0 0 0 / 0.4)</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MOTION -->
+      <section class="section" id="motion" aria-labelledby="motion-title">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Behavior</p>
+            <h2 id="motion-title">Motion</h2>
+            <p>Motion only explains state changes. Everything respects <code>prefers-reduced-motion</code> at call time.</p>
+          </div>
+          <span class="section-index">05 / 06</span>
+        </div>
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div><h3>Row entrance</h3><p>140ms ease-out · opacity + 4px translate</p></div>
+              <button class="btn secondary compact" type="button" id="replay-motion">Replay motion</button>
+            </div>
+            <div class="motion-row" id="motion-row"><span class="motion-dot"></span><span>Review pull request #482</span></div>
+            <p class="motion-note" id="motion-note">Press replay to run the lists row entrance animation.</p>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3>Timing reference</h3><p>Small, consistent, purposeful</p></div></div>
+            <table class="contrast-table">
+              <tbody>
+                <tr><td>Color / background</td><td><code>transition-colors</code></td><td class="ratio">150ms</td></tr>
+                <tr><td>Tooltip fade</td><td><code>opacity + transform</code></td><td class="ratio">120ms</td></tr>
+                <tr><td>Row entrance / exit</td><td><code>WAAPI</code></td><td class="ratio">140 / 160ms</td></tr>
+                <tr><td>Undo countdown</td><td><code>scaleX</code></td><td class="ratio">5s linear</td></tr>
+                <tr><td>Skeleton pulse</td><td><code>motion-safe</code></td><td class="ratio">Tailwind</td></tr>
+                <tr><td>View transition</td><td><code>same-document reorder</code></td><td class="ratio">reduced-motion aware</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACCESSIBILITY -->
+      <section class="section" id="accessibility" aria-labelledby="a11y-title">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Guardrails</p>
+            <h2 id="a11y-title">Accessibility &amp; audit</h2>
+            <p>Verified in code and recipes; the remaining gap is non-text control contrast.</p>
+          </div>
+          <span class="section-index">06 / 06</span>
+        </div>
+        <div class="card">
+          <div class="grid grid-2">
+            <div>
+              <h3>What is already strong</h3>
+              <ul style="margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; display: flex; flex-direction: column; gap: 6px;">
+                <li>Global focus ring at 3:1+ in both themes, plus inset variants on dense rows.</li>
+                <li>Semantic landmarks, native dialogs, real buttons/forms, labelled fields and tables.</li>
+                <li>Alert/status live regions, busy states, and keyboard parity across lists.</li>
+                <li>Reduced motion honored in CSS, WAAPI rows, and View Transitions.</li>
+                <li>All text/status pairs meet WCAG AA; <code>control-border</code> clears 3:1 for inputs and outline buttons.</li>
+                <li>Standalone list checkboxes have 24px hit areas; theme toggle and dialog close buttons are 44px.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>v1.1 fixes applied</h3>
+              <ul style="margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; display: flex; flex-direction: column; gap: 6px;">
+                <li><strong style="color: var(--foreground);">Control borders:</strong> added <code>--control-border</code> (3.56–4.09:1) for inputs, selects, checkboxes, and outline buttons.</li>
+                <li><strong style="color: var(--foreground);">Danger foreground:</strong> replaced <code>text-background</code> with <code>--danger-foreground</code> on filled danger buttons.</li>
+                <li><strong style="color: var(--foreground);">Overlay/elevation:</strong> tokenized <code>--overlay</code>, custom shadows, and local z-index values.</li>
+                <li><strong style="color: var(--foreground);">Micro type:</strong> removed sub-12px one-offs; unified eyebrows in the shared <code>.eyebrow</code> class (0.2em).</li>
+                <li><strong style="color: var(--foreground);">Warning:</strong> darkened light warning to <code>#92400e</code> for 6.37:1.</li>
+                <li><strong style="color: var(--foreground);">Still open:</strong> optional 44px upgrades for remaining 40px controls, shared primitives, and lists locale consistency.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <p><strong style="color: var(--foreground); font-weight: 600;">Todos Design System</strong> · generated from <code>app/globals.css</code> · 2026-12-31</p>
+      <p>See <a href="DESIGN.md">DESIGN.md</a> for rationale &amp; audit, and <code>design-tokens.json</code> for machine-readable tokens.</p>
+    </div>
+  </footer>
+
+  <dialog class="dialog" id="demo-dialog" aria-labelledby="demo-dialog-title" aria-describedby="demo-dialog-message">
+    <div class="dialog-body">
+      <h2 id="demo-dialog-title">Delete selected items?</h2>
+      <p id="demo-dialog-message">This removes the selected rows from the list. This action cannot be undone in the preview.</p>
+      <div class="dialog-actions">
+        <button class="btn secondary compact" type="button" id="dialog-cancel" autofocus>Cancel</button>
+        <button class="btn danger-filled compact" type="button" id="dialog-confirm">Delete selected</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var root = document.documentElement;
+      var THEME_KEY = "todo-design-preview-theme";
+      var themeToggle = document.getElementById("theme-toggle");
+      var toast = document.getElementById("toast");
+      var toastTimer = null;
+
+      function showToast(message) {
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.add("show");
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(function () {
+          toast.classList.remove("show");
+        }, 1800);
+      }
+
+      async function copyText(text) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch (error) { /* fall through to legacy path */ }
+        try {
+          var area = document.createElement("textarea");
+          area.value = text;
+          area.setAttribute("readonly", "");
+          area.style.position = "fixed";
+          area.style.opacity = "0";
+          document.body.appendChild(area);
+          area.select();
+          var ok = document.execCommand("copy");
+          area.remove();
+          return ok;
+        } catch (error) {
+          return false;
+        }
+      }
+
+      function resolvedTheme() {
+        if (root.dataset.theme === "light" || root.dataset.theme === "dark") {
+          return root.dataset.theme;
+        }
+        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+
+      function syncThemeUI() {
+        var isDark = resolvedTheme() === "dark";
+        if (themeToggle) {
+          themeToggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+          themeToggle.title = isDark ? "Switch to light mode" : "Switch to dark mode";
+        }
+        updateHexLabels();
+      }
+
+      function rgbToHex(value) {
+        var match = value.match(/rgba?\(([^)]+)\)/);
+        if (!match) return value;
+        var parts = match[1].split(/[,\s/]+/).filter(Boolean).slice(0, 3).map(Number);
+        if (parts.length !== 3 || parts.some(Number.isNaN)) return value;
+        return "#" + parts.map(function (part) {
+          return part.toString(16).padStart(2, "0");
+        }).join("");
+      }
+
+      var colorProbe = null;
+      function resolveTokenToHex(token) {
+        if (!colorProbe) {
+          colorProbe = document.createElement("span");
+          colorProbe.style.position = "absolute";
+          colorProbe.style.visibility = "hidden";
+          colorProbe.style.pointerEvents = "none";
+          document.body.appendChild(colorProbe);
+        }
+        colorProbe.style.color = "var(--" + token + ")";
+        return rgbToHex(window.getComputedStyle(colorProbe).color);
+      }
+
+      function updateHexLabels() {
+        document.querySelectorAll("[data-hex-for]").forEach(function (el) {
+          var cssVar = el.getAttribute("data-hex-for") || "";
+          var token = cssVar.replace(/^--/, "");
+          if (token) el.textContent = resolveTokenToHex(token);
+        });
+      }
+
+      if (themeToggle) {
+        themeToggle.addEventListener("click", function () {
+          var next = resolvedTheme() === "dark" ? "light" : "dark";
+          root.dataset.theme = next;
+          try {
+            localStorage.setItem(THEME_KEY, next);
+          } catch (error) { /* storage unavailable: theme still switches */ }
+          syncThemeUI();
+        });
+      }
+
+      if (window.matchMedia) {
+        var media = window.matchMedia("(prefers-color-scheme: dark)");
+        var onMediaChange = function () {
+          if (!root.dataset.theme) syncThemeUI();
+        };
+        if (typeof media.addEventListener === "function") media.addEventListener("change", onMediaChange);
+        else if (typeof media.addListener === "function") media.addListener(onMediaChange);
+      }
+
+      // Swatch copy
+      document.querySelectorAll(".swatch").forEach(function (swatch) {
+        swatch.setAttribute("title", "Copy var(--" + swatch.dataset.token + ")");
+        swatch.addEventListener("click", async function () {
+          var token = swatch.dataset.token;
+          var text = "var(--" + token + ")";
+          var ok = await copyText(text);
+          showToast(ok ? "Copied " + text : "Could not copy " + text);
+        });
+      });
+
+      // Generic toast buttons
+      document.querySelectorAll("[data-toast]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          showToast(button.getAttribute("data-toast") || "Action pressed");
+        });
+      });
+
+      // Form demo
+      var demoForm = document.getElementById("demo-form");
+      if (demoForm) {
+        var formStatus = document.getElementById("form-status");
+        demoForm.addEventListener("submit", function (event) {
+          event.preventDefault();
+          if (formStatus) formStatus.textContent = "Saved locally — this preview does not send data.";
+        });
+        demoForm.addEventListener("reset", function () {
+          window.setTimeout(function () {
+            if (formStatus) formStatus.textContent = "";
+          }, 0);
+        });
+      }
+
+      // Tasks demo
+      var taskList = document.getElementById("task-list");
+      var taskCount = document.getElementById("task-count");
+      var taskEmpty = document.getElementById("task-empty");
+      var taskAddForm = document.getElementById("task-add-form");
+      var taskNewTitle = document.getElementById("task-new-title");
+      var activeFilter = "all";
+
+      function taskItems() {
+        return taskList ? Array.from(taskList.querySelectorAll(".task-item")) : [];
+      }
+
+      function updateTasks() {
+        if (!taskList) return;
+        var items = taskItems();
+        var openCount = items.filter(function (item) { return item.dataset.done !== "true"; }).length;
+        if (taskCount) taskCount.textContent = openCount + " open";
+        var visible = 0;
+        items.forEach(function (item) {
+          var done = item.dataset.done === "true";
+          var show = activeFilter === "all" || (activeFilter === "done" ? done : !done);
+          item.hidden = !show;
+          if (show) visible += 1;
+        });
+        if (taskEmpty) taskEmpty.hidden = visible !== 0;
+      }
+
+      function createTaskRow(title) {
+        var li = document.createElement("li");
+        li.className = "task-item";
+        li.dataset.done = "false";
+
+        var label = document.createElement("label");
+        var checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        var text = document.createElement("span");
+        text.className = "task-text";
+        text.textContent = title;
+        label.append(checkbox, text);
+
+        var deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "btn icon compact";
+        deleteButton.setAttribute("aria-label", "Delete " + title);
+        deleteButton.setAttribute("data-delete-task", "");
+        deleteButton.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+
+        li.append(label, deleteButton);
+        return li;
+      }
+
+      if (taskList) {
+        taskList.addEventListener("change", function (event) {
+          var checkbox = event.target;
+          if (!(checkbox instanceof HTMLInputElement) || checkbox.type !== "checkbox") return;
+          var item = checkbox.closest(".task-item");
+          if (!item) return;
+          item.dataset.done = checkbox.checked ? "true" : "false";
+          item.classList.toggle("done", checkbox.checked);
+          updateTasks();
+        });
+
+        taskList.addEventListener("click", function (event) {
+          var button = event.target instanceof Element ? event.target.closest("[data-delete-task]") : null;
+          if (!button) return;
+          var item = button.closest(".task-item");
+          if (!item) return;
+          if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            item.remove();
+            updateTasks();
+            return;
+          }
+          item.classList.add("removing");
+          window.setTimeout(function () {
+            item.remove();
+            updateTasks();
+          }, 150);
+        });
+      }
+
+      if (taskAddForm && taskNewTitle && taskList) {
+        taskAddForm.addEventListener("submit", function (event) {
+          event.preventDefault();
+          var title = taskNewTitle.value.trim();
+          if (!title) {
+            taskNewTitle.focus();
+            return;
+          }
+          taskList.appendChild(createTaskRow(title));
+          taskNewTitle.value = "";
+          taskNewTitle.focus();
+          activeFilter = "all";
+          document.querySelectorAll("[data-filter]").forEach(function (tab) {
+            tab.setAttribute("aria-pressed", tab.dataset.filter === "all" ? "true" : "false");
+          });
+          updateTasks();
+        });
+      }
+
+      document.querySelectorAll("[data-filter]").forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          activeFilter = tab.dataset.filter || "all";
+          document.querySelectorAll("[data-filter]").forEach(function (other) {
+            other.setAttribute("aria-pressed", other === tab ? "true" : "false");
+          });
+          updateTasks();
+        });
+      });
+      updateTasks();
+
+      // Dialog demo
+      var dialog = document.getElementById("demo-dialog");
+      var openDialogButton = document.getElementById("open-dialog");
+      var cancelDialogButton = document.getElementById("dialog-cancel");
+      var confirmDialogButton = document.getElementById("dialog-confirm");
+      if (dialog && openDialogButton && typeof dialog.showModal === "function") {
+        openDialogButton.addEventListener("click", function () {
+          dialog.showModal();
+        });
+        if (cancelDialogButton) {
+          cancelDialogButton.addEventListener("click", function () {
+            dialog.close("cancel");
+          });
+        }
+        if (confirmDialogButton) {
+          confirmDialogButton.addEventListener("click", function () {
+            dialog.close("confirm");
+            showToast("Deleted selected rows (demo)");
+          });
+        }
+        dialog.addEventListener("click", function (event) {
+          if (event.target === dialog) dialog.close("cancel");
+        });
+      }
+
+      // Menu demo
+      var menuTrigger = document.getElementById("menu-trigger");
+      var demoMenu = document.getElementById("demo-menu");
+      function closeMenu(returnFocus) {
+        if (!demoMenu || !menuTrigger) return;
+        demoMenu.hidden = true;
+        menuTrigger.setAttribute("aria-expanded", "false");
+        if (returnFocus) menuTrigger.focus();
+      }
+      if (menuTrigger && demoMenu) {
+        menuTrigger.addEventListener("click", function (event) {
+          event.stopPropagation();
+          var willOpen = demoMenu.hidden;
+          demoMenu.hidden = !willOpen;
+          menuTrigger.setAttribute("aria-expanded", willOpen ? "true" : "false");
+          if (willOpen) {
+            var first = demoMenu.querySelector(".menu-item");
+            if (first) first.focus();
+          }
+        });
+        demoMenu.addEventListener("click", function (event) {
+          var action = event.target instanceof Element ? event.target.closest("[data-menu-action]") : null;
+          if (!action) return;
+          showToast(action.dataset.menuAction + " (demo)");
+          closeMenu(true);
+        });
+        document.addEventListener("pointerdown", function (event) {
+          if (demoMenu.hidden) return;
+          var target = event.target;
+          if (target instanceof Node && !demoMenu.contains(target) && !menuTrigger.contains(target)) {
+            closeMenu(false);
+          }
+        });
+        document.addEventListener("keydown", function (event) {
+          if (event.key === "Escape" && !demoMenu.hidden) {
+            event.preventDefault();
+            closeMenu(true);
+          }
+        });
+      }
+
+      // Motion demo
+      var replayMotion = document.getElementById("replay-motion");
+      var motionRow = document.getElementById("motion-row");
+      var motionNote = document.getElementById("motion-note");
+      if (replayMotion && motionRow) {
+        replayMotion.addEventListener("click", function () {
+          var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (reduced || typeof motionRow.animate !== "function") {
+            if (motionNote) motionNote.textContent = "Reduced motion is on — the row appears instantly.";
+            return;
+          }
+          motionRow.animate(
+            [
+              { opacity: 0, transform: "translateY(4px)" },
+              { opacity: 1, transform: "translateY(0)" }
+            ],
+            { duration: 140, easing: "ease-out" }
+          );
+          if (motionNote) motionNote.textContent = "Played 140ms ease-out · opacity 0→1 · translateY(4px)→0";
+        });
+      }
+
+      syncThemeUI();
+      window.addEventListener("resize", updateHexLabels);
+    })();
+  </script>
+</body>
+</html>

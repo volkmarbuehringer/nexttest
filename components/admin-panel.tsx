@@ -23,7 +23,7 @@ export async function AdminPanel() {
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Admin</p>
+        <p className="eyebrow text-accent">Admin</p>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Accounts</h1>
         <p className="text-sm text-muted sm:text-base">
           Signed in as {admin.email}. {users.length} accounts and {totalTodos} todos across the
@@ -48,7 +48,7 @@ export async function AdminPanel() {
                 </p>
               </div>
               <span
-                className={`rounded-full px-2.5 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wide ${
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${
                   user.role === "admin"
                     ? "bg-accent text-accent-foreground"
                     : "bg-surface-muted text-muted"

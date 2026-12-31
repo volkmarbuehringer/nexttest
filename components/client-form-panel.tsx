@@ -39,7 +39,7 @@ interface ClientFormPanelProps {
 }
 
 const INPUT_CLASS =
-  "min-h-11 w-full rounded-xl border border-border bg-background px-3.5 text-base transition-colors placeholder:text-muted focus:border-accent sm:text-sm";
+  "min-h-11 w-full rounded-xl border border-control bg-background px-3.5 text-base transition-colors placeholder:text-muted focus:border-accent sm:text-sm";
 
 function initialValuesFor(
   mode: ClientFormMode,
@@ -286,7 +286,7 @@ export function ClientFormPanel({
         </button>
         <Link
           href={cancelHref}
-          className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-background px-4 text-sm font-medium transition-colors hover:bg-surface-muted"
+          className="inline-flex min-h-11 items-center justify-center rounded-xl border border-control bg-background px-4 text-sm font-medium transition-colors hover:bg-surface-muted"
         >
           Cancel
         </Link>

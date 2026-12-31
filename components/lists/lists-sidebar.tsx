@@ -40,13 +40,13 @@ import {
 type FormAction = (formData: FormData) => Promise<void>;
 
 const LINK_BUTTON =
-  "inline-flex size-10 items-center justify-center rounded-lg border border-border bg-background text-sm text-muted transition-colors hover:bg-surface-muted hover:text-foreground";
+  "inline-flex size-10 items-center justify-center rounded-lg border border-control bg-background text-sm text-muted transition-colors hover:bg-surface-muted hover:text-foreground";
 
 const CONTROL_CLASS =
-  "min-h-10 min-w-0 rounded-lg border border-border bg-background px-2 text-xs text-foreground transition-colors focus:border-accent";
+  "min-h-10 min-w-0 rounded-lg border border-control bg-background px-2 text-xs text-foreground transition-colors focus:border-accent";
 
 const SEARCH_BUTTON =
-  "inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted transition-colors hover:bg-surface-muted hover:text-foreground";
+  "inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-control bg-background text-muted transition-colors hover:bg-surface-muted hover:text-foreground";
 
 function isPlainLeftClick(event: {
   defaultPrevented: boolean;
@@ -947,7 +947,7 @@ export function ListsSidebar({ store }: { store: ListsStore }) {
                 aria-label="Listen und Einträge suchen"
                 autoComplete="off"
                 maxLength={200}
-                className="min-h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm transition-colors focus:border-accent"
+                className="min-h-10 w-full min-w-0 rounded-lg border border-control bg-background px-3 text-sm transition-colors focus:border-accent"
               />
               {searchOpen ? (
                 <div className="absolute left-0 top-full z-30 mt-1 w-full overflow-hidden rounded-lg border border-border bg-surface p-1 shadow-md">
@@ -1076,7 +1076,7 @@ export function ListsSidebar({ store }: { store: ListsStore }) {
           aria-current={activeId === null ? "page" : undefined}
           data-lists-new-link=""
           className={
-            "mb-1 flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-border px-2.5 text-sm font-semibold text-accent transition-colors hover:bg-surface-muted " +
+            "mb-1 flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-control px-2.5 text-sm font-semibold text-accent transition-colors hover:bg-surface-muted " +
             (activeId === null ? "bg-surface-muted" : "")
           }
         >
@@ -1160,7 +1160,7 @@ export function ListsSidebar({ store }: { store: ListsStore }) {
                 href={clearSearchHref}
                 onClick={handleClearSearch}
                 data-lists-search-reset=""
-                className="inline-flex min-h-11 items-center rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted"
+                className="inline-flex min-h-11 items-center rounded-xl border border-control bg-background px-3 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted"
               >
                 Suche zurücksetzen
               </a>
@@ -1172,7 +1172,7 @@ export function ListsSidebar({ store }: { store: ListsStore }) {
                   event.preventDefault();
                   void store.newList();
                 }}
-                className="inline-flex min-h-11 items-center rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted"
+                className="inline-flex min-h-11 items-center rounded-xl border border-control bg-background px-3 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted"
               >
                 + Erste Liste erstellen
               </a>

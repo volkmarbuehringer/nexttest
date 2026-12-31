@@ -1,0 +1,479 @@
+{
+  "name": "Todos Design System",
+  "version": "1.1.0",
+  "generatedAt": "2026-12-31",
+  "source": {
+    "css": "app/globals.css",
+    "tailwind": "Tailwind CSS 4.3.3 via @theme inline",
+    "themeMechanism": "CSS light-dark() color tokens + data-theme on <html>; Tailwind dark: custom variant keyed on [data-theme=\"dark\"]"
+  },
+  "color": {
+    "background": {
+      "cssVar": "--background",
+      "light": "#f5f6f8",
+      "dark": "#09090b",
+      "role": "Page canvas",
+      "use": "body, page background, secondary button fills, input fields"
+    },
+    "foreground": {
+      "cssVar": "--foreground",
+      "light": "#18181b",
+      "dark": "#fafafa",
+      "role": "Primary text and inverted tooltip surface",
+      "use": "body copy, headings, tooltip background"
+    },
+    "surface": {
+      "cssVar": "--surface",
+      "light": "#ffffff",
+      "dark": "#141417",
+      "role": "Raised card and panel surface",
+      "use": "cards, dialogs, menus, header bar, table base"
+    },
+    "surfaceMuted": {
+      "cssVar": "--surface-muted",
+      "light": "#eceef2",
+      "dark": "#232327",
+      "role": "Recessed surface and quiet fill",
+      "use": "table headers, tab rail, badges, skeletons, hover fills"
+    },
+    "muted": {
+      "cssVar": "--muted",
+      "light": "#52525b",
+      "dark": "#a1a1aa",
+      "role": "Secondary text, icons, quiet borders on controls",
+      "use": "metadata, hints, placeholders, inactive nav, icon buttons"
+    },
+    "border": {
+      "cssVar": "--border",
+      "light": "#e2e4e9",
+      "dark": "#2c2c33",
+      "role": "Decorative hairline border and divider",
+      "use": "card borders, dividers, table rules, menu borders"
+    },
+    "controlBorder": {
+      "cssVar": "--control-border",
+      "themeColor": "control",
+      "light": "#80818f",
+      "dark": "#70707f",
+      "role": "Interactive control boundary (WCAG 1.4.11 ≥3:1)",
+      "use": "inputs, selects, textareas, checkboxes, outline buttons, pagination, list toolbar controls"
+    },
+    "overlay": {
+      "cssVar": "--overlay",
+      "themeColor": "overlay",
+      "value": "rgb(0 0 0 / 0.4)",
+      "role": "Modal backdrop scrim",
+      "use": "native dialog ::backdrop"
+    },
+    "accent": {
+      "cssVar": "--accent",
+      "light": "#4f46e5",
+      "dark": "#818cf8",
+      "role": "Primary brand and action color",
+      "use": "primary buttons, links, focus borders, eyebrow labels, brand dot"
+    },
+    "accentHover": {
+      "cssVar": "--accent-hover",
+      "light": "#4338ca",
+      "dark": "#a5b4fc",
+      "role": "Primary action hover",
+      "use": "hover state for accent buttons and links"
+    },
+    "accentForeground": {
+      "cssVar": "--accent-foreground",
+      "light": "#ffffff",
+      "dark": "#0b0b12",
+      "role": "Text and icon color on accent fills",
+      "use": "primary button text, active accent badges"
+    },
+    "success": {
+      "cssVar": "--success",
+      "light": "#15803d",
+      "dark": "#4ade80",
+      "role": "Positive status",
+      "use": "completed checkboxes, active status text, success dots"
+    },
+    "warning": {
+      "cssVar": "--warning",
+      "light": "#92400e",
+      "dark": "#fbbf24",
+      "role": "Caution status",
+      "use": "offline banner text, medium priority badges"
+    },
+    "warningSurface": {
+      "cssVar": "--warning-surface",
+      "light": "#fef3c7",
+      "dark": "#3a2710",
+      "role": "Caution banner/badge background",
+      "use": "offline banner, medium priority badge"
+    },
+    "danger": {
+      "cssVar": "--danger",
+      "light": "#b91c1c",
+      "dark": "#fca5a5",
+      "role": "Error and destructive action color",
+      "use": "error text, destructive actions, overdue badges, danger banners"
+    },
+    "dangerSurface": {
+      "cssVar": "--danger-surface",
+      "light": "#fee2e2",
+      "dark": "#3b1518",
+      "role": "Error and destructive hover background",
+      "use": "error banners, danger hover fills, high priority badges"
+    },
+    "dangerForeground": {
+      "cssVar": "--danger-foreground",
+      "themeColor": "danger-foreground",
+      "light": "#ffffff",
+      "dark": "#0b0b12",
+      "role": "Text on filled danger buttons",
+      "use": "delete/overwrite/confirm destructive buttons"
+    },
+    "ring": {
+      "cssVar": "--ring",
+      "light": "#6366f1",
+      "dark": "#a5b4fc",
+      "role": "Focus outline",
+      "use": "global :focus-visible outline and drag/grab indicators"
+    }
+  },
+  "colorContrast": {
+    "method": "WCAG 2.x relative luminance",
+    "light": {
+      "foregroundOnBackground": 16.38,
+      "foregroundOnSurface": 17.72,
+      "mutedOnBackground": 7.15,
+      "mutedOnSurface": 7.73,
+      "mutedOnSurfaceMuted": 6.65,
+      "accentOnBackground": 5.81,
+      "accentOnSurface": 6.29,
+      "accentForegroundOnAccent": 6.29,
+      "dangerOnDangerSurface": 5.3,
+      "dangerForegroundOnDanger": 6.47,
+      "warningOnWarningSurface": 6.37,
+      "successOnSurface": 5.02,
+      "borderOnSurface": 1.27,
+      "controlBorderOnSurface": 3.85,
+      "controlBorderOnBackground": 3.56,
+      "ringOnBackground": 4.13
+    },
+    "dark": {
+      "foregroundOnBackground": 19.06,
+      "foregroundOnSurface": 17.61,
+      "mutedOnBackground": 7.76,
+      "mutedOnSurface": 7.17,
+      "mutedOnSurfaceMuted": 6.11,
+      "accentOnBackground": 6.67,
+      "accentOnSurface": 6.16,
+      "accentForegroundOnAccent": 6.57,
+      "dangerOnDangerSurface": 8.47,
+      "dangerForegroundOnDanger": 10.33,
+      "warningOnWarningSurface": 8.51,
+      "successOnSurface": 10.55,
+      "borderOnSurface": 1.33,
+      "controlBorderOnSurface": 3.78,
+      "controlBorderOnBackground": 4.09,
+      "ringOnBackground": 9.98
+    },
+    "notes": [
+      "All text/status pairs pass WCAG AA (4.5:1); light warning is now 6.37:1.",
+      "border is intentionally decorative (dividers/cards). Interactive controls use controlBorder, which exceeds 3:1 non-text contrast on surface/background in both themes.",
+      "ring exceeds 3:1 non-text contrast in both themes."
+    ]
+  },
+  "typography": {
+    "fontFamily": {
+      "sans": "var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif",
+      "mono": "var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace"
+    },
+    "fontSource": "Geist and Geist Mono via next/font/google in app/layout.tsx",
+    "fontWeight": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600
+    },
+    "scale": {
+      "display": {
+        "css": "text-3xl font-semibold tracking-tight sm:text-4xl",
+        "fontSize": { "mobile": "1.875rem", "desktop": "2.25rem" },
+        "lineHeight": { "mobile": "2.25rem", "desktop": "2.5rem" },
+        "weight": 600,
+        "letterSpacing": "-0.025em",
+        "usage": "Page h1 (Todos, Lists, Clients, Log in, Accounts)"
+      },
+      "title": {
+        "css": "text-2xl font-semibold tracking-tight sm:text-3xl",
+        "fontSize": { "mobile": "1.5rem", "desktop": "1.875rem" },
+        "lineHeight": { "mobile": "2rem", "desktop": "2.25rem" },
+        "weight": 600,
+        "letterSpacing": "-0.025em",
+        "usage": "Editable list title"
+      },
+      "heading": {
+        "css": "text-lg font-semibold tracking-tight",
+        "fontSize": "1.125rem",
+        "lineHeight": "1.75rem",
+        "weight": 600,
+        "letterSpacing": "-0.025em",
+        "usage": "Card and brand headings"
+      },
+      "subheading": {
+        "css": "text-base font-semibold",
+        "fontSize": "1rem",
+        "lineHeight": "1.5rem",
+        "weight": 600,
+        "letterSpacing": "0",
+        "usage": "Dialog titles, compact section headings"
+      },
+      "body": {
+        "css": "text-base",
+        "fontSize": "1rem",
+        "lineHeight": "1.5rem",
+        "weight": 400,
+        "letterSpacing": "0",
+        "usage": "Mobile input text and lead copy"
+      },
+      "bodyCompact": {
+        "css": "text-sm",
+        "fontSize": "0.875rem",
+        "lineHeight": "1.25rem",
+        "weight": 400,
+        "letterSpacing": "0",
+        "usage": "Default UI body, table cells, buttons, form controls"
+      },
+      "label": {
+        "css": "text-sm font-medium",
+        "fontSize": "0.875rem",
+        "lineHeight": "1.25rem",
+        "weight": 500,
+        "letterSpacing": "0",
+        "usage": "Form labels, secondary buttons, nav links"
+      },
+      "meta": {
+        "css": "text-xs text-muted",
+        "fontSize": "0.75rem",
+        "lineHeight": "1rem",
+        "weight": 400,
+        "letterSpacing": "0",
+        "usage": "Timestamps, hints, badges, table headers, helper text"
+      },
+      "eyebrow": {
+        "css": "eyebrow text-accent",
+        "sharedClass": ".eyebrow (app/globals.css:83) — 12px/16px, 600, uppercase, 0.2em",
+        "fontSize": "0.75rem",
+        "lineHeight": "1rem",
+        "weight": 600,
+        "letterSpacing": "0.2em",
+        "usage": "Page header kicker above h1; lists section headings use eyebrow text-muted"
+      },
+      "mono": {
+        "css": "font-mono text-xs",
+        "fontSize": "0.75rem",
+        "lineHeight": "1rem",
+        "weight": 400,
+        "letterSpacing": "0",
+        "usage": "IDs, keyboard shortcuts, code-like values"
+      }
+    },
+    "exceptions": []
+  },
+  "spacing": {
+    "baseUnit": "4px",
+    "scale": {
+      "0.5": "2px",
+      "1": "4px",
+      "1.5": "6px",
+      "2": "8px",
+      "2.5": "10px",
+      "3": "12px",
+      "3.5": "14px",
+      "4": "16px",
+      "5": "20px",
+      "6": "24px",
+      "8": "32px",
+      "10": "40px",
+      "12": "48px",
+      "14": "56px",
+      "16": "64px",
+      "20": "80px"
+    },
+    "rhythm": {
+      "pageGutter": "16px, 24px at sm",
+      "pageVertical": "32-40px, 40-64px at sm (login uses 48/80px)",
+      "sectionGap": "24px",
+      "cardGap": "16-20px",
+      "stackTight": "6-8px",
+      "stackDefault": "12-16px",
+      "touchTarget": "44px minimum for primary/touch controls; 40px default; 36px compact desktop"
+    }
+  },
+  "layout": {
+    "maxWidth": {
+      "navAndDirectories": "72rem (1152px, max-w-6xl)",
+      "todoAndAdmin": "42rem (672px, max-w-2xl)",
+      "login": "28rem (448px, max-w-md)",
+      "emptyCopy": "24rem (384px, max-w-sm)",
+      "listsEditorCard": "1000px, min(1000px, calc(100% - 2rem))",
+      "listsSidebar": "clamp(220px, 24vw, 300px)"
+    },
+    "zIndex": {
+      "localHighlight": { "value": 1, "cssVar": "--z-row-highlight" },
+      "rowOverlays": { "value": 2, "cssVar": "--z-row-overlay" },
+      "focusedAction": { "value": 10, "css": "z-10" },
+      "dropdownOverlay": { "value": 20, "css": "z-20" },
+      "menu": { "value": 30, "css": "z-30" },
+      "portalTooltip": { "value": 1200, "cssVar": "--z-tooltip" },
+      "nativeDialog": "top layer"
+    }
+  },
+  "radius": {
+    "md": { "value": "6px", "css": "rounded-md", "usage": "kbd, compact chips, menu items" },
+    "lg": { "value": "8px", "css": "rounded-lg", "usage": "buttons, nav items, menus, inputs in lists" },
+    "xl": { "value": "12px", "css": "rounded-xl", "usage": "inputs, nested cards, alerts, buttons, table wrapper" },
+    "2xl": { "value": "16px", "css": "rounded-2xl", "usage": "page panels, form cards, dialogs, sidebar card" },
+    "full": { "value": "9999px", "css": "rounded-full", "usage": "status pills, badges, skeleton pills, progress rings" }
+  },
+  "shadow": {
+    "card": { "css": "shadow-sm", "usage": "Panels, forms, cards, tables, active tabs" },
+    "menuCompact": { "css": "shadow-md", "usage": "Inline dropdowns and autocomplete menus" },
+    "menuFloating": { "css": "shadow-lg", "usage": "Top-level more-menu" },
+    "dialog": { "css": "shadow-xl", "usage": "Native modal dialogs" },
+    "custom": {
+      "tooltip": { "cssVar": "--shadow-tooltip", "value": "0 4px 12px rgb(0 0 0 / 0.18)" },
+      "sidebarMenu": { "cssVar": "--shadow-menu", "value": "0 1px 3px rgb(0 0 0 / 0.1)" },
+      "sidebarDesktopMenu": { "cssVar": "--shadow-menu-desktop", "value": "0 2px 8px rgb(0 0 0 / 0.12)" },
+      "listsCard": { "cssVar": "--shadow-card", "value": "0 1px 2px rgb(0 0 0 / 0.05)" },
+      "nestedMenu": { "cssVar": "--shadow-nested-menu", "value": "0 1px 3px rgb(0 0 0 / 0.08)" }
+    }
+  },
+  "motion": {
+    "standardTransition": { "css": "transition-colors", "duration": "150ms", "easing": "cubic-bezier(0.4, 0, 0.2, 1)", "property": "color, background-color, border-color" },
+    "tooltip": { "duration": "120ms", "easing": "ease", "properties": "opacity, transform" },
+    "tooltipDelay": { "open": "250ms", "warmGroupTimeout": "400ms" },
+    "rowEntrance": { "duration": "140ms", "easing": "ease-out", "properties": "opacity, translateY(4px)" },
+    "rowExit": { "duration": "160ms", "easing": "ease-in", "properties": "opacity, height, padding, border" },
+    "skeleton": { "css": "motion-safe:animate-pulse" },
+    "viewTransition": { "usage": "Same-document reorder only; skipped when prefers-reduced-motion: reduce" },
+    "undoCountdown": { "duration": "5s", "easing": "linear" },
+    "reducedMotion": "All custom CSS animations and JS WAAPI/View Transition helpers respect prefers-reduced-motion."
+  },
+  "responsive": {
+    "breakpoints": {
+      "xs": "480px",
+      "sm": "640px",
+      "md": "768px",
+      "lg": "1024px",
+      "xl": "1280px",
+      "2xl": "1536px"
+    },
+    "customContracts": {
+      "phoneDrawerMax": "768px — lists sidebar collapses into toggle drawer",
+      "tabletMin": "769px — lists two-column shell starts",
+      "compactRowsMax": "900px or hover: none — list rows use inline touch menus",
+      "desktopHoverMin": "901px and hover: hover — hover-revealed action clusters",
+      "clientsCardsMax": "767px — table rows become labelled cards"
+    }
+  },
+  "components": {
+    "focus": {
+      "global": ":focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }",
+      "inset": "outline: 2px solid var(--ring); outline-offset: -2px; on dense row controls"
+    },
+    "button": {
+      "primary": "inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60",
+      "primaryCompact": "inline-flex min-h-10 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-hover disabled:opacity-50",
+      "secondary": "inline-flex min-h-11 items-center justify-center rounded-xl border border-control bg-background px-4 text-sm font-medium transition-colors hover:bg-surface-muted disabled:opacity-50",
+      "secondaryCompact": "inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-background px-3 text-sm font-medium transition-colors hover:bg-surface-muted disabled:opacity-50",
+      "ghost": "inline-flex size-11 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface-muted hover:text-foreground disabled:opacity-50",
+      "ghostDanger": "inline-flex size-11 items-center justify-center rounded-xl text-muted transition-colors hover:bg-danger-surface hover:text-danger disabled:opacity-50",
+      "dangerFilled": "inline-flex min-h-10 items-center justify-center rounded-lg bg-danger px-3 text-sm font-semibold text-danger-foreground transition-colors hover:opacity-90",
+      "topMarginNote": "Prefer min-h-11 for forms and primary page actions, min-h-10 in toolbars and dialogs, min-h-9 in dense list editors."
+    },
+    "input": {
+      "standard": "min-h-11 w-full rounded-xl border border-control bg-background px-3.5 text-base transition-colors placeholder:text-muted focus:border-accent sm:text-sm",
+      "search": "min-h-10 rounded-xl border border-control bg-background px-3 text-sm transition-colors placeholder:text-muted focus:border-accent",
+      "compact": "rounded-lg border border-control bg-background px-2.5 py-1 text-xs transition-colors focus:border-accent",
+      "label": "text-sm font-medium",
+      "hint": "text-xs text-muted",
+      "error": "text-xs font-medium text-danger"
+    },
+    "card": {
+      "panel": "rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5",
+      "form": "rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6",
+      "nested": "rounded-xl border border-border bg-background p-3 sm:p-4",
+      "listsCard": "custom .lists-card — rounded 1rem, border, surface, shadow 0 1px 2px rgb(0 0 0 / 0.05)"
+    },
+    "badge": {
+      "pill": "inline-flex items-center rounded-full border border-border px-2 py-0.5 text-xs font-medium",
+      "priorityHigh": "border-danger bg-danger-surface text-danger",
+      "priorityMedium": "border-warning bg-warning-surface text-warning",
+      "neutral": "border-border bg-surface-muted text-muted",
+      "success": "bg-surface-muted text-success",
+      "role": "rounded-full bg-surface-muted px-2 py-0.5 text-xs font-semibold uppercase tracking-wide"
+    },
+    "banner": {
+      "danger": "rounded-xl border border-border bg-danger-surface px-4 py-3 text-sm font-medium text-danger",
+      "warning": "bg-warning-surface text-warning (lists offline banner)",
+      "neutral": "bg-surface-muted"
+    },
+    "tabRail": {
+      "container": "rounded-xl bg-surface-muted p-1",
+      "item": "inline-flex min-h-9 flex-1 items-center justify-center rounded-lg px-3 text-sm font-medium transition-colors sm:flex-none",
+      "active": "bg-surface text-foreground shadow-sm",
+      "inactive": "text-muted hover:bg-surface/60 hover:text-foreground"
+    },
+    "table": {
+      "wrapper": "clients-table-wrap overflow-x-auto rounded-xl border border-border",
+      "table": "clients-table w-full min-w-[760px] border-collapse text-left text-sm",
+      "thead": "bg-surface-muted",
+      "th": "px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted",
+      "tbody": "divide-y divide-border",
+      "cell": "px-3 py-2.5",
+      "mobile": "Below 768px, rows become labelled cards via data-label pseudo-elements in app/globals.css."
+    },
+    "dialog": {
+      "native": "m-auto w-[min(34rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-0 text-foreground shadow-xl backdrop:bg-overlay",
+      "body": "flex flex-col gap-3 p-4",
+      "actions": "flex justify-end gap-2"
+    },
+    "menu": {
+      "container": "rounded-lg border border-border bg-surface p-1 shadow-md",
+      "item": "flex min-h-10 w-full items-center rounded-md px-2 text-left text-sm transition-colors hover:bg-surface-muted aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
+      "danger": "text-danger hover:bg-danger-surface"
+    },
+    "emptyState": "flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-border px-6 py-10 text-center",
+    "skeleton": "bg-surface-muted motion-safe:animate-pulse (aria-hidden blocks; aria-busy/live text on container)",
+    "tooltip": "fixed z-[var(--z-tooltip)] max-w-[min(18rem,calc(100vw-2rem))] rounded-md border bg-foreground px-2 py-1 text-xs font-medium text-surface shadow-[var(--shadow-tooltip)]; 120ms fade/translate, disabled for reduced motion",
+    "listsCheckbox": "24px minimum hit area at every breakpoint: .lists-select-checkbox-label wrapper (24px) around 15px checkbox; done checkboxes 24px (30px on hover:none); select-all wrapped in 24px label"
+  },
+  "resolvedInV1_1": [
+    "Added --control-border (light #80818f / dark #70707f, 3.56-4.09:1) mapped as border-control and applied to inputs, selects, textareas, checkboxes, outline buttons, pagination, and list toolbar controls.",
+    "Added --danger-foreground and replaced text-background on filled danger buttons.",
+    "Added --overlay token and replaced bg-black/40 dialog backdrops with backdrop:bg-overlay.",
+    "Added custom shadow and z-index CSS variables for tooltip, sidebar menus, desktop menu, lists card, nested menu, row highlight/overlay, and portal tooltip.",
+    "Removed all sub-12px/one-off type sizes and experimental eyebrow tracking; unified on text-xs/text-base and the shared .eyebrow class (12px/16px, 600, 0.2em uppercase).",
+    "Darkened light warning to #92400e (6.37:1 on warning-surface).",
+    "Wrapped desktop lists select checkbox in a 24px hit area; bumped done/nested-done checkboxes to 24px; wrapped select-all and expanded hide-done label hit areas.",
+    "Bumped theme toggle and dialog help/close buttons to 44px (size-11)."
+  ],
+  "gaps": [
+    {
+      "id": "touch-target-40px",
+      "severity": "low",
+      "issue": "Some toolbar, nav, dialog, and compact editor controls remain 32-40px. They pass WCAG 2.2 AA (24px) but are below the 44px mobile/AAA best practice.",
+      "proposal": "Upgrade remaining controls to 44px on coarse pointers where density allows; keep min-h-9/8 only on desktop dense list editors."
+    },
+    {
+      "id": "button-input-primitives",
+      "severity": "low",
+      "issue": "Primary/secondary/input utility strings are duplicated across components.",
+      "proposal": "Extract shared class constants or small UI primitives only when a third variant is needed; current recipes are consistent."
+    },
+    {
+      "id": "locale-consistency",
+      "severity": "low",
+      "issue": "Lists UI copy is German while the rest of the app is English.",
+      "proposal": "Decide on localization and keep new strings aligned with the existing locale until then."
+    }
+  ]
+}

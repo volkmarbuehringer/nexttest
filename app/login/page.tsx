@@ -35,7 +35,7 @@ export default function LoginPage() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-4 py-12 sm:px-6 sm:py-20">
       <header className="flex flex-col gap-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Welcome back</p>
+        <p className="eyebrow text-accent">Welcome back</p>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Log in</h1>
         <p className="text-sm text-muted sm:text-base">
           Sign in to view and manage your todos.

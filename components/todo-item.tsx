@@ -112,7 +112,7 @@ export function TodoItem({ todo }: TodoItemProps) {
                 ? `Mark "${todo.title}" as active`
                 : `Mark "${todo.title}" as completed`
             }
-            className="size-5 cursor-pointer rounded border-border disabled:cursor-not-allowed"
+            className="size-5 cursor-pointer rounded border-control disabled:cursor-not-allowed"
           />
         </label>
 
@@ -131,7 +131,7 @@ export function TodoItem({ todo }: TodoItemProps) {
               maxLength={MAX_TITLE_LENGTH}
               required
               disabled={pending}
-              className="min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-base transition-colors focus:border-accent disabled:opacity-60 sm:text-sm"
+              className="min-h-11 w-full rounded-lg border border-control bg-surface px-3 text-base transition-colors focus:border-accent disabled:opacity-60 sm:text-sm"
             />
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -145,7 +145,7 @@ export function TodoItem({ todo }: TodoItemProps) {
                 type="button"
                 onClick={cancelEditing}
                 disabled={pending}
-                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-surface px-4 text-sm font-medium transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-surface px-4 text-sm font-medium transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Cancel
               </button>
@@ -156,7 +156,7 @@ export function TodoItem({ todo }: TodoItemProps) {
           <>
             <div className="min-w-0 flex-1 pt-0.5">
               <p
-                className={`break-words text-[0.95rem] leading-6 sm:text-base ${
+                className={`break-words text-base leading-6 ${
                   todo.completed ? "text-muted line-through" : ""
                 }`}
               >

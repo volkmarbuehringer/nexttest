@@ -46,7 +46,7 @@ export function ListsHelpDialog({ store }: { store: ListsStore }) {
       id="lists-help-dialog"
       data-help-overlay=""
       aria-labelledby="lists-help-title"
-      className="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-0 text-foreground shadow-xl backdrop:bg-black/40"
+      className="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-0 text-foreground shadow-xl backdrop:bg-overlay"
       onCancel={(event) => {
         event.preventDefault();
         store.closeHelp();
@@ -69,7 +69,7 @@ export function ListsHelpDialog({ store }: { store: ListsStore }) {
             aria-label="Hilfe schließen"
             title="Schließen"
             onClick={() => store.closeHelp()}
-            className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
           >
             ✕
           </button>

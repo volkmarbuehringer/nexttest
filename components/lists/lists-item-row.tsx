@@ -55,7 +55,7 @@ interface ListsItemRowProps {
 }
 
 const META_FIELD_CLASS =
-  "rounded-lg border border-border bg-background px-2 py-1 text-xs transition-colors focus:border-accent";
+  "rounded-lg border border-control bg-background px-2 py-1 text-xs transition-colors focus:border-accent";
 
 function ListsItemEditForm({
   store,
@@ -361,19 +361,21 @@ export const ListsItemRow = memo(function ListsItemRow({
         : ""
   }`;
   const selectionCheckbox = (
-    <input
-      type="checkbox"
-      data-select-item={item.id}
-      checked={selected}
-      onChange={() => store.toggleSelectItem(item.id)}
-      aria-label={
-        selected
-          ? `${itemLabel} von der Auswahl entfernen`
-          : `${itemLabel} auswählen`
-      }
-      title={selected ? "Element von der Auswahl entfernen" : "Element auswählen"}
-      className="lists-select-checkbox mt-3 shrink-0"
-    />
+    <label className="lists-select-checkbox-label mt-2 shrink-0">
+      <input
+        type="checkbox"
+        data-select-item={item.id}
+        checked={selected}
+        onChange={() => store.toggleSelectItem(item.id)}
+        aria-label={
+          selected
+            ? `${itemLabel} von der Auswahl entfernen`
+            : `${itemLabel} auswählen`
+        }
+        title={selected ? "Element von der Auswahl entfernen" : "Element auswählen"}
+        className="lists-select-checkbox"
+      />
+    </label>
   );
 
   function editItem(): void {
@@ -609,7 +611,7 @@ export const ListsItemRow = memo(function ListsItemRow({
         onDoubleClick={(event) => {
           if (editDraft) return;
           const target = event.target as HTMLElement;
-          if (target.closest("input, button, a, textarea, select")) return;
+          if (target.closest("input, button, a, textarea, select, label")) return;
           store.closeItemMenu();
           store.startEdit(item.id);
         }}

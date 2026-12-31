@@ -28,7 +28,7 @@ export function LoginForm() {
           placeholder="you@example.com"
           aria-invalid={state.error ? true : undefined}
           aria-describedby={state.error ? "login-error" : undefined}
-          className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 text-base transition-colors placeholder:text-muted focus:border-accent sm:text-sm"
+          className="min-h-11 w-full rounded-xl border border-control bg-background px-3.5 text-base transition-colors placeholder:text-muted focus:border-accent sm:text-sm"
         />
       </div>
 
@@ -44,7 +44,7 @@ export function LoginForm() {
           autoComplete="current-password"
           aria-invalid={state.error ? true : undefined}
           aria-describedby={state.error ? "login-error" : undefined}
-          className="min-h-11 w-full rounded-xl border border-border bg-background px-3.5 text-base transition-colors focus:border-accent sm:text-sm"
+          className="min-h-11 w-full rounded-xl border border-control bg-background px-3.5 text-base transition-colors focus:border-accent sm:text-sm"
         />
       </div>
 

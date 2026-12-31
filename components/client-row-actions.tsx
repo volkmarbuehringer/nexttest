@@ -107,7 +107,7 @@ export function ClientRowActions({
           aria-label={`Actions for ${client.name}`}
           title="Actions"
           onClick={handleTriggerClick}
-          className={`hidden size-9 items-center justify-center rounded-lg border border-border text-base leading-none transition-colors md:inline-flex ${
+          className={`hidden size-9 items-center justify-center rounded-lg border border-control text-base leading-none transition-colors md:inline-flex ${
             open
               ? "bg-surface-muted text-foreground"
               : "bg-background text-muted hover:bg-surface-muted hover:text-foreground"
@@ -123,7 +123,7 @@ export function ClientRowActions({
           aria-label={`Actions for ${client.name}`}
           data-row-actions=""
           data-row-actions-open={open ? "" : undefined}
-          className={`flex items-center overflow-hidden rounded-lg border border-border bg-surface shadow-sm md:absolute md:top-1/2 md:right-full md:z-20 md:mr-1 md:-translate-y-1/2 md:transition-opacity ${
+          className={`flex items-center overflow-hidden rounded-lg border border-control bg-surface shadow-sm md:absolute md:top-1/2 md:right-full md:z-20 md:mr-1 md:-translate-y-1/2 md:transition-opacity ${
             open
               ? "md:opacity-100"
               : "md:pointer-events-none md:opacity-0 md:focus-within:pointer-events-auto md:focus-within:opacity-100 md:group-hover/actions:pointer-events-auto md:group-hover/actions:opacity-100"

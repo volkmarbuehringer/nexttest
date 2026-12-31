@@ -71,7 +71,7 @@ export function ListsTargetPicker({
       ref={dialogRef}
       data-target-picker-overlay=""
       aria-labelledby="target-picker-title"
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-0 text-foreground shadow-xl backdrop:bg-black/40"
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-0 text-foreground shadow-xl backdrop:bg-overlay"
       onCancel={(event) => {
         event.preventDefault();
         store.closeTargetPicker();
@@ -98,7 +98,7 @@ export function ListsTargetPicker({
             aria-label="Ziel-Liste schließen"
             title="Schließen"
             onClick={() => store.closeTargetPicker()}
-            className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
           >
             ✕
           </button>
@@ -118,7 +118,7 @@ export function ListsTargetPicker({
           aria-label="Ziel-Liste suchen"
           value={snapshot.pickerQuery}
           onChange={(event) => store.setPickerQuery(event.target.value)}
-          className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm transition-colors focus:border-accent"
+          className="min-h-10 w-full rounded-lg border border-control bg-background px-3 text-sm transition-colors focus:border-accent"
         />
         {snapshot.pickerError !== "" ? (
           <div
@@ -130,7 +130,7 @@ export function ListsTargetPicker({
             <button
               type="button"
               onClick={() => store.retryTargetSearch()}
-              className="inline-flex min-h-8 items-center rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted"
+              className="inline-flex min-h-8 items-center rounded-lg border border-control bg-background px-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted"
             >
               Erneut versuchen
             </button>
@@ -163,7 +163,7 @@ export function ListsTargetPicker({
                   data-target-option={target.id}
                   title={`${label} – ${target.count} Einträge`}
                   onClick={() => store.selectTarget(target)}
-                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 text-left text-sm transition-colors hover:bg-surface-muted"
+                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-control bg-background px-3 text-left text-sm transition-colors hover:bg-surface-muted"
                 >
                   <span className="min-w-0 truncate font-medium">{label}</span>
                   <span className="shrink-0 text-xs text-muted tabular-nums">

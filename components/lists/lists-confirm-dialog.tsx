@@ -25,7 +25,7 @@ export function ListsConfirmDialog({ store }: { store: ListsStore }) {
       data-confirm-dialog=""
       aria-labelledby="lists-confirm-title"
       aria-describedby="lists-confirm-message"
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-0 text-foreground shadow-xl backdrop:bg-black/40"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-0 text-foreground shadow-xl backdrop:bg-overlay"
       onCancel={(event) => {
         event.preventDefault();
         store.cancelConfirm();
@@ -50,7 +50,7 @@ export function ListsConfirmDialog({ store }: { store: ListsStore }) {
             data-confirm-cancel=""
             onClick={() => store.cancelConfirm()}
             autoFocus
-            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-surface-muted"
+            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-background px-3 text-sm font-medium transition-colors hover:bg-surface-muted"
           >
             Abbrechen
           </button>
@@ -63,7 +63,7 @@ export function ListsConfirmDialog({ store }: { store: ListsStore }) {
               }
               store.resolveConfirm(true);
             }}
-            className="inline-flex min-h-10 items-center justify-center rounded-lg bg-danger px-3 text-sm font-semibold text-background transition-colors hover:opacity-90"
+            className="inline-flex min-h-10 items-center justify-center rounded-lg bg-danger px-3 text-sm font-semibold text-danger-foreground transition-colors hover:opacity-90"
           >
             {confirm.confirmLabel}
           </button>

@@ -48,10 +48,10 @@ import {
 import { applyListReorder } from "@/lib/lists-view-transition";
 
 const SECONDARY_BUTTON =
-  "inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-background px-3 text-sm font-medium transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50";
 
 const BANNER_BUTTON =
-  "inline-flex min-h-9 items-center justify-center rounded-lg border border-border bg-background px-2.5 text-xs font-medium transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-9 items-center justify-center rounded-lg border border-control bg-background px-2.5 text-xs font-medium transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50";
 
 const BANNER = "mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border px-3 py-2.5 text-sm";
 
@@ -628,7 +628,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
         <div className="lists-card-title-wrap">
           <span
             data-list-context=""
-            className="text-xs font-semibold uppercase tracking-[0.18em] text-muted"
+            className="eyebrow text-muted"
           >
             {contextLabel}
           </span>
@@ -648,7 +648,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
                   : "Titel der Liste…"
               }
               maxLength={200}
-              className="lists-title-input w-full rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-2xl font-semibold tracking-tight transition-colors hover:border-border focus:border-accent sm:text-3xl"
+              className="lists-title-input w-full rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-2xl font-semibold tracking-tight transition-colors hover:border-control focus:border-accent sm:text-3xl"
             />
           </h1>
         </div>
@@ -721,7 +721,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
             aria-label="Tastatur-Hilfe"
             aria-expanded={snapshot.helpOpen}
             aria-controls="lists-help-dialog"
-            className="lists-touch-only-toolbar-action inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-sm font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="lists-touch-only-toolbar-action inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-control bg-background text-sm font-semibold text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
           >
             ?
           </Tooltip>
@@ -763,7 +763,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
             <button
               type="button"
               onClick={() => store.forceOverwrite()}
-              className="inline-flex min-h-9 items-center justify-center rounded-lg bg-danger px-2.5 text-xs font-semibold text-background transition-colors hover:opacity-90"
+              className="inline-flex min-h-9 items-center justify-center rounded-lg bg-danger px-2.5 text-xs font-semibold text-danger-foreground transition-colors hover:opacity-90"
             >
               Trotzdem speichern
             </button>
@@ -898,7 +898,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
             <>
               <div className="mb-1 flex items-center justify-between gap-2">
                 <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-muted"
+                  className="eyebrow text-muted"
                   htmlFor="lists-description"
                 >
                   Beschreibung
@@ -922,7 +922,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
                 onChange={(event) => store.setDescription(event.target.value)}
                 onBlur={() => store.blurEditorField()}
                 placeholder="Beschreibung für diese Liste eingeben…"
-                className="min-h-16 w-full resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm transition-colors focus:border-accent"
+                className="min-h-16 w-full resize-y rounded-lg border border-control bg-background px-3 py-2 text-sm transition-colors focus:border-accent"
               />
             </>
           ) : (
@@ -956,7 +956,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
             }}
             placeholder="Neues Element eingeben…"
             aria-label="Neues Element"
-            className="lists-add-item-input min-h-10 min-w-0 flex-[1_1_220px] resize-y rounded-lg border border-border bg-background px-3 py-2 text-sm transition-colors placeholder:text-muted focus:border-accent"
+            className="lists-add-item-input min-h-10 min-w-0 flex-[1_1_220px] resize-y rounded-lg border border-control bg-background px-3 py-2 text-sm transition-colors placeholder:text-muted focus:border-accent"
           />
           <button
             type="button"
@@ -987,21 +987,23 @@ export function ListsEditor({ store }: { store: ListsStore }) {
         <div className="overflow-hidden rounded-xl border border-border">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
             <div className="flex items-center gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+              <h2 className="eyebrow text-muted">
                 Elemente
               </h2>
-              <input
-                type="checkbox"
-                checked={allVisibleSelected}
-                ref={(el) => {
-                  if (el) el.indeterminate = someVisibleSelected;
-                }}
-                disabled={visibleIds.length === 0}
-                onChange={() => store.toggleSelectAllVisible()}
-                aria-label="Alle sichtbaren Elemente auswählen"
-                title="Alle sichtbaren Elemente auswählen"
-                className="size-4"
-              />
+              <label className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = someVisibleSelected;
+                  }}
+                  disabled={visibleIds.length === 0}
+                  onChange={() => store.toggleSelectAllVisible()}
+                  aria-label="Alle sichtbaren Elemente auswählen"
+                  title="Alle sichtbaren Elemente auswählen"
+                  className="size-4 cursor-pointer disabled:cursor-not-allowed"
+                />
+              </label>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="lists-count-text text-xs text-muted tabular-nums">
@@ -1135,7 +1137,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
                   placeholder="Elemente durchsuchen…"
                   maxLength={200}
                   aria-label="Elemente durchsuchen"
-                  className="min-h-9 min-w-0 flex-[1_1_180px] rounded-lg border border-border bg-background px-3 text-sm transition-colors focus:border-accent"
+                  className="min-h-9 min-w-0 flex-[1_1_180px] rounded-lg border border-control bg-background px-3 text-sm transition-colors focus:border-accent"
                 />
                 <select
                   aria-label="Sortieren"
@@ -1144,7 +1146,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
                     store.setSortMode(event.target.value as SortMode)
                   }
                   title="Ansicht sortieren (nicht gespeichert)"
-                  className="min-h-9 rounded-lg border border-border bg-background px-2 text-xs transition-colors focus:border-accent"
+                  className="min-h-9 rounded-lg border border-control bg-background px-2 text-xs transition-colors focus:border-accent"
                 >
                   {(["manual", "az", "done", "due", "updated"] as const).map((mode) => (
                     <option key={mode} value={mode}>
@@ -1156,7 +1158,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
                   <span
                     data-view-only-hint=""
                     title="Nur Ansicht – die gespeicherte Reihenfolge bleibt unverändert"
-                    className="inline-flex items-center rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide text-muted"
+                    className="inline-flex items-center rounded-full bg-surface-muted px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-muted"
                   >
                     Ansicht
                   </span>
@@ -1172,7 +1174,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
                   className={`lists-touch-only-toolbar-action min-h-9 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
                     view.reverse
                       ? "border-accent bg-accent text-accent-foreground"
-                      : "border-border bg-background text-muted hover:bg-surface-muted"
+                      : "border-control bg-background text-muted hover:bg-surface-muted"
                   }`}
                 >
                   ↺ Umkehren
@@ -1184,7 +1186,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
                   disabled={totalCount < 2}
                   onClick={() => store.reshuffle()}
                   title="Ansicht mischen (nicht gespeichert)"
-                  className="lists-touch-only-toolbar-action min-h-9 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  className="lists-touch-only-toolbar-action min-h-9 rounded-lg border border-control bg-background px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   ⇄ Mischen
                 </button>
@@ -1214,7 +1216,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
                         className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors ${
                           view.status === status
                             ? "border-accent bg-accent text-accent-foreground"
-                            : "border-border bg-background text-muted hover:bg-surface-muted"
+                            : "border-control bg-background text-muted hover:bg-surface-muted"
                         }`}
                       >
                         {statusFilterLabel(status)}
@@ -1224,7 +1226,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
                   })}
                 </div>
                 <label
-                  className="lists-status-hide-done ml-auto flex items-center gap-1.5 text-xs text-muted"
+                  className="lists-status-hide-done ml-auto flex min-h-6 cursor-pointer items-center gap-1.5 text-xs text-muted"
                   title={
                     view.status === "done"
                       ? "Im Tab „Erledigt“ nicht verfügbar"
@@ -1237,7 +1239,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
                     disabled={view.status === "done"}
                     data-hide-done=""
                     onChange={(event) => store.setHideDone(event.target.checked)}
-                    className="size-4"
+                    className="size-4 cursor-pointer disabled:cursor-not-allowed"
                   />
                   Erledigte ausblenden
                 </label>
@@ -1258,7 +1260,7 @@ export function ListsEditor({ store }: { store: ListsStore }) {
               <button
                 type="button"
                 onClick={() => store.clearViewFilters()}
-                className="inline-flex min-h-9 items-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-surface-muted"
+                className="inline-flex min-h-9 items-center rounded-lg border border-control bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-surface-muted"
               >
                 Filter zurücksetzen
               </button>

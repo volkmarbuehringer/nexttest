@@ -47,10 +47,10 @@ const COLUMN_LABELS: Record<ClientSortColumn, string> = {
 const SORTABLE_COLUMNS: readonly ClientSortColumn[] = CLIENT_SORTABLE_FIELDS;
 
 const PAGE_LINK_CLASS =
-  "inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-surface-muted";
+  "inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-background px-3 text-sm font-medium transition-colors hover:bg-surface-muted";
 
 const PAGE_LINK_DISABLED_CLASS =
-  "inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-surface px-3 text-sm font-medium text-muted opacity-50";
+  "inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-surface px-3 text-sm font-medium text-muted opacity-50";
 
 export function ClientsGrid({
   rows,
@@ -204,11 +204,11 @@ export function ClientsGrid({
           type="search"
           defaultValue={state.filter}
           placeholder="Name, email, or ID…"
-          className="min-h-10 min-w-0 flex-1 basis-48 rounded-xl border border-border bg-background px-3 text-sm transition-colors placeholder:text-muted focus:border-accent"
+          className="min-h-10 min-w-0 flex-1 basis-48 rounded-xl border border-control bg-background px-3 text-sm transition-colors placeholder:text-muted focus:border-accent"
         />
         <button
           type="submit"
-          className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background px-3.5 text-sm font-medium transition-colors hover:bg-surface-muted"
+          className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-control bg-background px-3.5 text-sm font-medium transition-colors hover:bg-surface-muted"
         >
           Search
         </button>

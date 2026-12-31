@@ -23,7 +23,7 @@ export function ThemeToggle() {
       type="button"
       onClick={handleToggle}
       title="Toggle color theme"
-      className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-control bg-background text-muted transition-colors hover:bg-surface-muted hover:text-foreground"
     >
       <MoonIcon className="size-4 dark:hidden" />
       <SunIcon className="hidden size-4 dark:block" />

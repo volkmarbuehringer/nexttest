@@ -15,7 +15,7 @@ export function NavbarFallback() {
         </span>
         <span aria-hidden="true" className="flex items-center gap-1 sm:gap-2">
           <span className="h-5 w-24 rounded-full bg-surface-muted motion-safe:animate-pulse" />
-          <span className="size-10 rounded-lg bg-surface-muted motion-safe:animate-pulse" />
+          <span className="size-11 rounded-lg bg-surface-muted motion-safe:animate-pulse" />
         </span>
       </div>
     </header>
@@ -69,7 +69,7 @@ export async function Navbar() {
                   {user.email}
                 </span>
                 <span
-                  className={`rounded-full border border-border bg-surface-muted px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wide ${
+                  className={`rounded-full border border-border bg-surface-muted px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${
                     user.role === "admin" ? "text-accent" : "text-muted"
                   }`}
                 >
@@ -79,7 +79,7 @@ export async function Navbar() {
               <form action={logoutAction}>
                 <button
                   type="submit"
-                  className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-surface-muted"
+                  className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg border border-control bg-background px-3 text-sm font-medium transition-colors hover:bg-surface-muted"
                 >
                   Log out
                 </button>

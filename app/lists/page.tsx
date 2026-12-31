@@ -11,7 +11,7 @@ export default function ListsPage({ searchParams }: PageProps<"/lists">) {
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
       <header className="flex flex-col gap-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
+        <p className="eyebrow text-accent">
           Organize
         </p>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Lists</h1>

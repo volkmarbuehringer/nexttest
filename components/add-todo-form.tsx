@@ -29,7 +29,7 @@ export function AddTodoForm() {
           autoComplete="off"
           aria-invalid={state.error ? true : undefined}
           aria-describedby={state.error ? "new-todo-error" : "new-todo-hint"}
-          className="min-h-11 flex-1 rounded-xl border border-border bg-background px-3.5 text-base transition-colors placeholder:text-muted focus:border-accent sm:text-sm"
+          className="min-h-11 flex-1 rounded-xl border border-control bg-background px-3.5 text-base transition-colors placeholder:text-muted focus:border-accent sm:text-sm"
         />
         <button
           type="submit"

@@ -64,7 +64,7 @@ function NestedComposer({
             submit();
           }
         }}
-        className="min-h-9 min-w-0 flex-[1_1_160px] resize-y rounded-lg border border-border bg-background px-2 py-1.5 text-sm transition-colors focus:border-accent"
+        className="min-h-9 min-w-0 flex-[1_1_160px] resize-y rounded-lg border border-control bg-background px-2 py-1.5 text-sm transition-colors focus:border-accent"
       />
       <button
         type="button"
@@ -72,7 +72,7 @@ function NestedComposer({
         data-nested-add-item={parentId}
         aria-label={`Element zu ${label} hinzufügen`}
         onClick={submit}
-        className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background px-2.5 text-xs font-semibold transition-colors hover:bg-surface-muted"
+        className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-control bg-background px-2.5 text-xs font-semibold transition-colors hover:bg-surface-muted"
       >
         + Eintrag
       </button>
@@ -214,7 +214,7 @@ export function ListsNestedList({
                 >
                   <span
                     aria-hidden="true"
-                    className="lists-nested-list-marker mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-md border border-border bg-surface-muted text-[10px] text-muted"
+                    className="lists-nested-list-marker mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-surface-muted text-xs text-muted"
                   >
                     ▤
                   </span>
@@ -291,7 +291,7 @@ export function ListsNestedList({
                             store.saveNestedEdit();
                           }
                         }}
-                        className="min-h-10 w-full resize-y rounded-lg border border-border bg-background px-2 py-1.5 text-sm focus:border-accent"
+                        className="min-h-10 w-full resize-y rounded-lg border border-control bg-background px-2 py-1.5 text-sm focus:border-accent"
                       />
                       <div className="flex justify-end gap-1">
                         <button
@@ -299,7 +299,7 @@ export function ListsNestedList({
                           draggable={false}
                           data-nested-edit-action="cancel"
                           onClick={() => store.cancelNestedEdit()}
-                          className="min-h-8 rounded-lg border border-border bg-background px-2 text-xs font-medium transition-colors hover:bg-surface-muted"
+                          className="min-h-8 rounded-lg border border-control bg-background px-2 text-xs font-medium transition-colors hover:bg-surface-muted"
                         >
                           Abbrechen
                         </button>
