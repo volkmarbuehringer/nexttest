@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { createTodoAction } from "@/app/actions";
+import { SubmitButton } from "@/components/form/submit-button";
 import { PlusIcon } from "@/components/icons";
 import { INITIAL_CREATE_STATE } from "@/lib/action-state";
 import { MAX_TITLE_LENGTH } from "@/lib/validation";
@@ -31,14 +32,10 @@ export function AddTodoForm() {
           aria-describedby={state.error ? "new-todo-error" : "new-todo-hint"}
           className="min-h-11 flex-1 rounded-xl border border-control bg-background px-3.5 text-base transition-colors placeholder:text-muted focus:border-accent sm:text-sm"
         />
-        <button
-          type="submit"
-          disabled={pending}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
-        >
+        <SubmitButton pending={pending} pendingLabel="Adding…">
           <PlusIcon className="size-4" />
-          {pending ? "Adding…" : "Add todo"}
-        </button>
+          Add todo
+        </SubmitButton>
       </div>
       {state.error ? (
         <p id="new-todo-error" role="alert" className="mt-2 text-sm font-medium text-danger">

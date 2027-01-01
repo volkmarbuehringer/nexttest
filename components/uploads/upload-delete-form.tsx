@@ -1,5 +1,7 @@
 "use client";
 
+import { HiddenFields } from "@/components/form/hidden-fields";
+import { SubmitButton } from "@/components/form/submit-button";
 import {
   uploadGridStateFormEntries,
   type UploadsGridState,
@@ -18,6 +20,7 @@ export function UploadDeleteForm({
   state,
   action,
 }: UploadDeleteFormProps) {
+  const gridStateEntries = uploadGridStateFormEntries(state);
   return (
     <form
       action={action}
@@ -28,16 +31,13 @@ export function UploadDeleteForm({
       }}
     >
       <input type="hidden" name="id" value={id} />
-      {uploadGridStateFormEntries(state).map((entry) => (
-        <input key={entry.name} type="hidden" name={entry.name} value={entry.value} />
-      ))}
-      <button
-        type="submit"
+      <HiddenFields entries={gridStateEntries} />
+      <SubmitButton
         aria-label={`Delete ${filename}`}
         className="inline-flex min-h-11 items-center justify-center rounded-lg border border-control bg-background px-3 text-sm font-medium text-danger transition-colors hover:bg-danger-surface"
       >
         Delete
-      </button>
+      </SubmitButton>
     </form>
   );
 }

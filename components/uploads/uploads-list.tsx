@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { HiddenFields } from "@/components/form/hidden-fields";
+import { SubmitButton } from "@/components/form/submit-button";
 import { UploadDeleteForm } from "@/components/uploads/upload-delete-form";
 import { formatShortDate } from "@/lib/date-format";
 import {
@@ -100,6 +102,12 @@ export function UploadsList({
   const hasPrev = state.page > 1;
   const hasNext = state.page < totalPages;
   const hasActiveFilter = Boolean(state.filter || state.kind);
+  const filterHiddenEntries = [
+    { name: "page", value: 1 },
+    { name: "sort", value: state.sort },
+    { name: "order", value: state.order },
+    ...(state.kind ? [{ name: "kind", value: state.kind }] : []),
+  ];
 
   return (
     <section
@@ -155,10 +163,7 @@ export function UploadsList({
           className="flex flex-wrap items-center gap-2"
           data-uploads-filter-form="true"
         >
-          <input type="hidden" name="page" value="1" />
-          <input type="hidden" name="sort" value={state.sort} />
-          <input type="hidden" name="order" value={state.order} />
-          {state.kind ? <input type="hidden" name="kind" value={state.kind} /> : null}
+          <HiddenFields entries={filterHiddenEntries} />
           <label htmlFor="uploads-filter" className="sr-only">
             Search by filename, type, or ID
           </label>
@@ -171,12 +176,9 @@ export function UploadsList({
             placeholder="Filename, type, or ID…"
             className="min-h-11 min-w-0 flex-1 basis-48 rounded-xl border border-control bg-background px-3 text-sm transition-colors placeholder:text-muted focus:border-accent"
           />
-          <button
-            type="submit"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-control bg-background px-3.5 text-sm font-medium transition-colors hover:bg-surface-muted"
-          >
+          <SubmitButton className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-control bg-background px-3.5 text-sm font-medium transition-colors hover:bg-surface-muted">
             Search
-          </button>
+          </SubmitButton>
           {hasActiveFilter ? (
             <Link
               href={buildUploadsHref(state, { page: 1, filter: "", kind: undefined })}

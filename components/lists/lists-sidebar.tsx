@@ -13,6 +13,8 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import { deleteListAction } from "@/app/lists/actions";
+import { HiddenFields } from "@/components/form/hidden-fields";
+import { SubmitButton } from "@/components/form/submit-button";
 import { ListsUndoNotice } from "@/components/lists/lists-undo-notice";
 import { Tooltip } from "@/components/lists/lists-tooltip";
 import {
@@ -457,8 +459,12 @@ const ListsSidebarRow = memo(function ListsSidebarRow({
               draggable={false}
               className="lists-list-action-form"
             >
-              <input type="hidden" name="id" value={entry.id} />
-              <input type="hidden" name="returnTo" value={returnTo} />
+              <HiddenFields
+                entries={[
+                  { name: "id", value: entry.id },
+                  { name: "returnTo", value: returnTo },
+                ]}
+              />
               <Tooltip
                 label="Liste löschen"
                 type="submit"
@@ -981,11 +987,13 @@ export function ListsSidebar({ store }: { store: ListsStore }) {
                 </div>
               ) : null}
             </div>
-            {activeId !== null ? (
-              <input type="hidden" name="load" value={activeId} />
-            ) : (
-              <input type="hidden" name="new" value="1" />
-            )}
+            <HiddenFields
+              entries={
+                activeId !== null
+                  ? [{ name: "load", value: activeId }]
+                  : [{ name: "new", value: "1" }]
+              }
+            />
             {sidebar.filter ? (
               <a
                 href={clearSearchHref}
@@ -998,8 +1006,7 @@ export function ListsSidebar({ store }: { store: ListsStore }) {
                 <span aria-hidden="true">✕</span>
               </a>
             ) : null}
-            <button
-              type="submit"
+            <SubmitButton
               aria-label="Listen und Einträge suchen"
               title="Suchen"
               className={SEARCH_BUTTON}
@@ -1015,7 +1022,7 @@ export function ListsSidebar({ store }: { store: ListsStore }) {
                 <circle cx="9" cy="9" r="5.5" />
                 <path d="M13.5 13.5 17 17" strokeLinecap="round" />
               </svg>
-            </button>
+            </SubmitButton>
           </div>
           <span role="status" className="sr-only">
             {searchQuery.trim() !== "" && matches.length === 0 && !searchOpen

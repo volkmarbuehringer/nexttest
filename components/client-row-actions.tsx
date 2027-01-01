@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { deleteClientAction, toggleClientStatusAction } from "@/app/clients/actions";
+import { HiddenFields } from "@/components/form/hidden-fields";
+import { SubmitButton } from "@/components/form/submit-button";
 import { PencilIcon, PowerIcon, TrashIcon } from "@/components/icons";
 import { isClientStatusActive } from "@/lib/client-constants";
 import {
@@ -141,12 +143,9 @@ export function ClientRowActions({
           </Link>
 
           <form action={onToggle} data-toggle-form={client.id} className="inline-flex">
-            {stateEntries.map((entry) => (
-              <input key={entry.name} type="hidden" name={entry.name} value={entry.value} />
-            ))}
+            <HiddenFields entries={stateEntries} />
             <input type="hidden" name="desired_status" value={nextStatus} />
-            <button
-              type="submit"
+            <SubmitButton
               name="id"
               value={client.id}
               onClick={() => setOpen(false)}
@@ -155,15 +154,12 @@ export function ClientRowActions({
               className={ACTION_BUTTON_CLASS}
             >
               <PowerIcon className="size-3.5" />
-            </button>
+            </SubmitButton>
           </form>
 
           <form action={onDelete} data-delete-form={client.id} className="inline-flex">
-            {stateEntries.map((entry) => (
-              <input key={entry.name} type="hidden" name={entry.name} value={entry.value} />
-            ))}
-            <button
-              type="submit"
+            <HiddenFields entries={stateEntries} />
+            <SubmitButton
               name="id"
               value={client.id}
               onClick={() => setOpen(false)}
@@ -172,7 +168,7 @@ export function ClientRowActions({
               className={`${ACTION_BUTTON_CLASS} text-danger hover:bg-danger-surface hover:text-danger`}
             >
               <TrashIcon className="size-3.5" />
-            </button>
+            </SubmitButton>
           </form>
         </div>
       </div>

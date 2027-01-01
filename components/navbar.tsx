@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { logoutAction } from "@/app/actions";
+import { SubmitButton } from "@/components/form/submit-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getCurrentUser } from "@/lib/auth";
 
@@ -80,12 +81,9 @@ export async function Navbar() {
                 </span>
               </span>
               <form action={logoutAction}>
-                <button
-                  type="submit"
-                  className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg border border-control bg-background px-3 text-sm font-medium transition-colors hover:bg-surface-muted"
-                >
+                <SubmitButton className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg border border-control bg-background px-3 text-sm font-medium transition-colors hover:bg-surface-muted">
                   Log out
-                </button>
+                </SubmitButton>
               </form>
             </nav>
           ) : (

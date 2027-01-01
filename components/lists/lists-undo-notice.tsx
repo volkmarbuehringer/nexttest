@@ -8,6 +8,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { restoreListAction } from "@/app/lists/actions";
+import { HiddenFields } from "@/components/form/hidden-fields";
+import { SubmitButton } from "@/components/form/submit-button";
 import type { PendingListUndo } from "@/lib/lists-client-types";
 import type { ListsStore } from "@/lib/lists-store";
 import { LISTS_SIDEBAR_UNDO_WINDOW_MS } from "@/lib/lists-url";
@@ -123,17 +125,20 @@ export function ListsUndoNotice({
           data-undo-restore={String(undo.id)}
           className="m-0 p-0"
         >
-          <input type="hidden" name="id" value={undo.id} />
-          <input type="hidden" name="returnTo" value={returnTo} />
-          <button
+          <HiddenFields
+            entries={[
+              { name: "id", value: undo.id },
+              { name: "returnTo", value: returnTo },
+            ]}
+          />
+          <SubmitButton
             ref={buttonRef}
-            type="submit"
             data-undo-action=""
-            disabled={restoring}
+            pending={restoring}
             className="inline-flex min-h-10 items-center px-1 text-sm font-semibold text-accent underline underline-offset-2 transition-colors hover:text-accent-hover disabled:opacity-50"
           >
             Rückgängig
-          </button>
+          </SubmitButton>
         </form>
       </div>
       <span

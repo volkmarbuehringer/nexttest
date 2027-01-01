@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { HiddenFields } from "@/components/form/hidden-fields";
+import { SubmitButton } from "@/components/form/submit-button";
 import { ClientRowActions } from "@/components/client-row-actions";
 import { ClientUndoNotice } from "@/components/client-undo-notice";
 import {
@@ -101,6 +103,13 @@ export function ClientsGrid({
 
   const showPagination = offset > 0 || hasMore || rows.length > 0;
   const showTable = rows.length > 0 || pendingUndo !== undefined;
+  const searchHiddenEntries = [
+    ...(state.sort !== "registered" ? [{ name: "sort", value: state.sort }] : []),
+    ...(state.order !== "desc" ? [{ name: "order", value: state.order }] : []),
+    ...(state.status ? [{ name: "status", value: state.status }] : []),
+    ...(editingId ? [{ name: "editing", value: editingId }] : []),
+    ...(creating ? [{ name: "creating", value: "true" }] : []),
+  ];
 
   const paginationInfo = (
     <>
@@ -186,13 +195,7 @@ export function ClientsGrid({
           })}
         </div>
 
-        {state.sort !== "registered" ? (
-          <input type="hidden" name="sort" value={state.sort} />
-        ) : null}
-        {state.order !== "desc" ? <input type="hidden" name="order" value={state.order} /> : null}
-        {state.status ? <input type="hidden" name="status" value={state.status} /> : null}
-        {editingId ? <input type="hidden" name="editing" value={editingId} /> : null}
-        {creating ? <input type="hidden" name="creating" value="true" /> : null}
+        <HiddenFields entries={searchHiddenEntries} />
 
         <label htmlFor="clients-filter" className="sr-only">
           Search by name, email, or ID
@@ -206,12 +209,9 @@ export function ClientsGrid({
           placeholder="Name, email, or ID…"
           className="min-h-10 min-w-0 flex-1 basis-48 rounded-xl border border-control bg-background px-3 text-sm transition-colors placeholder:text-muted focus:border-accent"
         />
-        <button
-          type="submit"
-          className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-control bg-background px-3.5 text-sm font-medium transition-colors hover:bg-surface-muted"
-        >
+        <SubmitButton className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-control bg-background px-3.5 text-sm font-medium transition-colors hover:bg-surface-muted">
           Search
-        </button>
+        </SubmitButton>
         {state.filter ? (
           <Link
             href={href({ filter: "", offset: 0 })}

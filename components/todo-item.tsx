@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { deleteTodoAction, renameTodoAction, toggleTodoAction } from "@/app/actions";
+import { SubmitButton } from "@/components/form/submit-button";
 import { PencilIcon, TrashIcon } from "@/components/icons";
 import { GENERIC_ACTION_ERROR, type ActionResult } from "@/lib/action-state";
 import { formatShortDate } from "@/lib/date-format";
@@ -134,13 +135,13 @@ export function TodoItem({ todo }: TodoItemProps) {
               className="min-h-11 w-full rounded-lg border border-control bg-surface px-3 text-base transition-colors focus:border-accent disabled:opacity-60 sm:text-sm"
             />
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="submit"
-                disabled={pending}
+              <SubmitButton
+                pending={pending}
+                pendingLabel="Saving…"
                 className="inline-flex min-h-10 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {pending ? "Saving…" : "Save"}
-              </button>
+                Save
+              </SubmitButton>
               <button
                 type="button"
                 onClick={cancelEditing}

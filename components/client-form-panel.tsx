@@ -1,8 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, type ReactNode } from "react";
+import { useActionState } from "react";
 import { createClientAction, updateClientAction } from "@/app/clients/actions";
+import { FormError } from "@/components/form/form-error";
+import { FormField } from "@/components/form/form-field";
+import { HiddenFields } from "@/components/form/hidden-fields";
+import {
+  FORM_CONTROL_CLASS,
+  SECONDARY_BUTTON_CLASS,
+} from "@/components/form/form-styles";
+import { SubmitButton } from "@/components/form/submit-button";
 import type { ClientFormMode, ClientFormState } from "@/lib/action-state";
 import {
   CLIENT_EMAIL_MAX_LENGTH,
@@ -38,9 +46,6 @@ interface ClientFormPanelProps {
   updateAction?: ClientFormAction | undefined;
 }
 
-const INPUT_CLASS =
-  "min-h-11 w-full rounded-xl border border-control bg-background px-3.5 text-base transition-colors placeholder:text-muted focus:border-accent sm:text-sm";
-
 function initialValuesFor(
   mode: ClientFormMode,
   row: ClientRow | undefined,
@@ -64,47 +69,6 @@ function initialValuesFor(
   };
 }
 
-function FieldError({ id, message }: { id: string; message: string | undefined }) {
-  if (!message) {
-    return null;
-  }
-  return (
-    <p id={id} role="alert" className="text-xs font-medium text-danger">
-      {message}
-    </p>
-  );
-}
-
-function Field({
-  label,
-  htmlFor,
-  hint,
-  error,
-  errorId,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  hint?: string | undefined;
-  error: string | undefined;
-  errorId: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-sm font-medium">
-        {label}
-      </label>
-      {children}
-      {error ? (
-        <FieldError id={errorId} message={error} />
-      ) : hint ? (
-        <p className="text-xs text-muted">{hint}</p>
-      ) : null}
-    </div>
-  );
-}
-
 export function ClientFormPanel({
   mode,
   row,
@@ -125,17 +89,30 @@ export function ClientFormPanel({
       ? (createAction ?? createClientAction)
       : (updateAction ?? updateClientAction);
   const [state, formAction, pending] = useActionState(action, initialFormState);
+  const gridStateEntries = [
+    { name: "_offset", value: gridState.offset },
+    { name: "_sort", value: gridState.sort },
+    { name: "_order", value: gridState.order },
+    { name: "_filter", value: gridState.filter },
+    { name: "_status", value: gridState.status ?? "" },
+  ];
 
   const valueFor = (field: ClientFormField): string => {
     const submitted = state.values[field];
     return typeof submitted === "string" ? submitted : initialValues[field];
   };
   const errorFor = (field: ClientFormField): string | undefined => state.fieldErrors[field];
-  const describedBy = (field: ClientFormField): string | undefined => {
-    const error = errorFor(field);
-    return error ? `client-${mode}-${field}-error` : undefined;
-  };
   const errorId = (field: ClientFormField): string => `client-${mode}-${field}-error`;
+  const hintId = (field: ClientFormField): string => `client-${mode}-${field}-hint`;
+  const describedBy = (field: ClientFormField): string | undefined => {
+    if (errorFor(field)) {
+      return errorId(field);
+    }
+    if (field === "name" || field === "registered") {
+      return hintId(field);
+    }
+    return undefined;
+  };
 
   return (
     <form
@@ -144,11 +121,7 @@ export function ClientFormPanel({
       className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5"
     >
       {mode === "edit" && row ? <input type="hidden" name="id" value={row.id} /> : null}
-      <input type="hidden" name="_offset" value={gridState.offset} />
-      <input type="hidden" name="_sort" value={gridState.sort} />
-      <input type="hidden" name="_order" value={gridState.order} />
-      <input type="hidden" name="_filter" value={gridState.filter} />
-      <input type="hidden" name="_status" value={gridState.status ?? ""} />
+      <HiddenFields entries={gridStateEntries} />
 
       <div className="flex items-center gap-2">
         {mode === "edit" && row ? (
@@ -161,16 +134,13 @@ export function ClientFormPanel({
         </h2>
       </div>
 
-      {state.formError ? (
-        <p role="alert" className="rounded-xl border border-border bg-danger-surface px-3 py-2 text-sm font-medium text-danger">
-          {state.formError}
-        </p>
-      ) : null}
+      <FormError message={state.formError} />
 
-      <Field
+      <FormField
         label="Name"
         htmlFor={`client-${mode}-name`}
         hint={`At least ${CLIENT_NAME_MIN_LENGTH} characters.`}
+        hintId={hintId("name")}
         error={errorFor("name")}
         errorId={errorId("name")}
       >
@@ -186,11 +156,11 @@ export function ClientFormPanel({
           autoComplete="off"
           aria-invalid={errorFor("name") ? true : undefined}
           aria-describedby={describedBy("name")}
-          className={INPUT_CLASS}
+          className={FORM_CONTROL_CLASS}
         />
-      </Field>
+      </FormField>
 
-      <Field
+      <FormField
         label="Email"
         htmlFor={`client-${mode}-email`}
         error={errorFor("email")}
@@ -207,12 +177,12 @@ export function ClientFormPanel({
           autoComplete="off"
           aria-invalid={errorFor("email") ? true : undefined}
           aria-describedby={describedBy("email")}
-          className={INPUT_CLASS}
+          className={FORM_CONTROL_CLASS}
         />
-      </Field>
+      </FormField>
 
       <div className="grid grid-cols-2 gap-3">
-        <Field
+        <FormField
           label="Role"
           htmlFor={`client-${mode}-role`}
           error={errorFor("role")}
@@ -224,7 +194,7 @@ export function ClientFormPanel({
             defaultValue={valueFor("role")}
             aria-invalid={errorFor("role") ? true : undefined}
             aria-describedby={describedBy("role")}
-            className={INPUT_CLASS}
+            className={FORM_CONTROL_CLASS}
           >
             {CLIENT_ROLES.map((role) => (
               <option key={role} value={role}>
@@ -232,9 +202,9 @@ export function ClientFormPanel({
               </option>
             ))}
           </select>
-        </Field>
+        </FormField>
 
-        <Field
+        <FormField
           label="Status"
           htmlFor={`client-${mode}-status`}
           error={errorFor("status")}
@@ -246,7 +216,7 @@ export function ClientFormPanel({
             defaultValue={valueFor("status")}
             aria-invalid={errorFor("status") ? true : undefined}
             aria-describedby={describedBy("status")}
-            className={INPUT_CLASS}
+            className={FORM_CONTROL_CLASS}
           >
             {CLIENT_STATUSES.map((status) => (
               <option key={status} value={status}>
@@ -254,13 +224,14 @@ export function ClientFormPanel({
               </option>
             ))}
           </select>
-        </Field>
+        </FormField>
       </div>
 
-      <Field
+      <FormField
         label="Registered"
         htmlFor={`client-${mode}-registered`}
         hint="Date in 2026."
+        hintId={hintId("registered")}
         error={errorFor("registered")}
         errorId={errorId("registered")}
       >
@@ -272,22 +243,15 @@ export function ClientFormPanel({
           defaultValue={valueFor("registered")}
           aria-invalid={errorFor("registered") ? true : undefined}
           aria-describedby={describedBy("registered")}
-          className={INPUT_CLASS}
+          className={FORM_CONTROL_CLASS}
         />
-      </Field>
+      </FormField>
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <button
-          type="submit"
-          disabled={pending}
-          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {pending ? "Saving…" : mode === "create" ? "Create client" : "Save changes"}
-        </button>
-        <Link
-          href={cancelHref}
-          className="inline-flex min-h-11 items-center justify-center rounded-xl border border-control bg-background px-4 text-sm font-medium transition-colors hover:bg-surface-muted"
-        >
+        <SubmitButton pending={pending} pendingLabel="Saving…">
+          {mode === "create" ? "Create client" : "Save changes"}
+        </SubmitButton>
+        <Link href={cancelHref} className={SECONDARY_BUTTON_CLASS}>
           Cancel
         </Link>
       </div>

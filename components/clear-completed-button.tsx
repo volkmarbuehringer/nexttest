@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { clearCompletedAction } from "@/app/actions";
+import { SECONDARY_BUTTON_CLASS } from "@/components/form/form-styles";
 import { GENERIC_ACTION_ERROR } from "@/lib/action-state";
 
 interface ClearCompletedButtonProps {
@@ -32,7 +33,7 @@ export function ClearCompletedButton({ completedCount }: ClearCompletedButtonPro
         type="button"
         onClick={handleClear}
         disabled={pending || completedCount === 0}
-        className="inline-flex min-h-11 items-center justify-center rounded-xl border border-control bg-background px-4 text-sm font-medium transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-50"
+        className={SECONDARY_BUTTON_CLASS}
       >
         {pending ? "Clearing…" : completedCount > 0 ? `Clear completed (${completedCount})` : "Clear completed"}
       </button>

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type FocusEvent } from "react";
 import { restoreClientAction } from "@/app/clients/actions";
+import { HiddenFields } from "@/components/form/hidden-fields";
+import { SubmitButton } from "@/components/form/submit-button";
 import { CLIENT_UNDO_WINDOW_MS } from "@/lib/client-constants";
 import { gridStateFormEntries, type ClientsGridState } from "@/lib/client-params";
 
@@ -128,19 +130,16 @@ export function ClientUndoNotice({
         <div className="flex flex-wrap items-center gap-3">
           <span role="status">Client &ldquo;{clientName}&rdquo; deleted.</span>
           <form action={restoreClientAction} data-undo-restore={String(clientId)} className="inline-flex">
-            {stateEntries.map((entry) => (
-              <input key={entry.name} type="hidden" name={entry.name} value={entry.value} />
-            ))}
-            <button
+            <HiddenFields entries={stateEntries} />
+            <SubmitButton
               ref={buttonRef}
-              type="submit"
               name="id"
               value={clientId}
               data-undo-action=""
               className="min-h-9 rounded-lg px-2 text-sm font-semibold text-accent underline underline-offset-2 transition-colors hover:text-accent-hover"
             >
               Undo
-            </button>
+            </SubmitButton>
           </form>
         </div>
       </td>

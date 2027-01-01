@@ -2,6 +2,10 @@
 
 import { useActionState } from "react";
 import { loginAction } from "@/app/actions";
+import { FormError } from "@/components/form/form-error";
+import { FormField } from "@/components/form/form-field";
+import { FORM_CONTROL_CLASS } from "@/components/form/form-styles";
+import { SubmitButton } from "@/components/form/submit-button";
 import { INITIAL_LOGIN_STATE } from "@/lib/action-state";
 
 export function LoginForm() {
@@ -12,10 +16,7 @@ export function LoginForm() {
       action={formAction}
       className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6"
     >
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="login-email" className="text-sm font-medium">
-          Email
-        </label>
+      <FormField label="Email" htmlFor="login-email">
         <input
           id="login-email"
           name="email"
@@ -28,14 +29,11 @@ export function LoginForm() {
           placeholder="you@example.com"
           aria-invalid={state.error ? true : undefined}
           aria-describedby={state.error ? "login-error" : undefined}
-          className="min-h-11 w-full rounded-xl border border-control bg-background px-3.5 text-base transition-colors placeholder:text-muted focus:border-accent sm:text-sm"
+          className={FORM_CONTROL_CLASS}
         />
-      </div>
+      </FormField>
 
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="login-password" className="text-sm font-medium">
-          Password
-        </label>
+      <FormField label="Password" htmlFor="login-password">
         <input
           id="login-password"
           name="password"
@@ -44,23 +42,15 @@ export function LoginForm() {
           autoComplete="current-password"
           aria-invalid={state.error ? true : undefined}
           aria-describedby={state.error ? "login-error" : undefined}
-          className="min-h-11 w-full rounded-xl border border-control bg-background px-3.5 text-base transition-colors focus:border-accent sm:text-sm"
+          className={FORM_CONTROL_CLASS}
         />
-      </div>
+      </FormField>
 
-      {state.error ? (
-        <p id="login-error" role="alert" className="text-sm font-medium text-danger">
-          {state.error}
-        </p>
-      ) : null}
+      <FormError id="login-error" variant="inline" message={state.error} />
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {pending ? "Signing in…" : "Sign in"}
-      </button>
+      <SubmitButton pending={pending} pendingLabel="Signing in…">
+        Sign in
+      </SubmitButton>
     </form>
   );
 }
